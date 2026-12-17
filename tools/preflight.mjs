@@ -1,0 +1,191 @@
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+
+const root = resolve(import.meta.dirname, '..');
+const schema = {
+  Game: { Title: 'text', Option: 'switch', Marker: 'path' },
+  Stage: { Host: 'Game', Name: 'text', Map: 'path', Version: 'count', Textures: 'path', Scenery: 'path', CenterX: 'int', CenterY: 'int', Cell: 'count' },
+  Passage: { Horizontal: 'bool', Offset: 'index', Span: 'count', NearDepth: 'count', FarDepth: 'count' },
+  Archive: { Companion: 'Game', Library: 'path', Palette: 'path', SetCount: 'count' },
+  Pose: { Index: 'index', Rate: 'positive' },
+  Art: { Set: 'index', Index: 'index' },
+  Sample: { Set: 'index', Index: 'index', Volume: 'unit' },
+  Cue: { Game: 'Game', File: 'path', Volume: 'unit' },
+  Fighter: { Name: 'text', Set: 'index', Ability: 'text', Hint: 'text', AirPose: 'Pose', GlideLimit: 'amount', ExtraImpulse: 'amount' },
+  Motion: { TickHz: 'count', Radius: 'positive', MuzzleLift: 'amount', Gravity: 'positive', Jump: 'positive', Run: 'positive', Acceleration: 'positive', AirControl: 'positive', FallLimit: 'positive', Grace: 'positive', Buffer: 'positive', GroundSlope: 'unit' },
+  Dash: { Speed: 'positive', Duration: 'positive', Cooldown: 'positive' },
+  Weapon: { Name: 'text', Sprite: 'Art', Sound: 'Sample', Damage: 'count', Speed: 'positive', Radius: 'positive', Gravity: 'amount', Cooldown: 'positive', Lifetime: 'positive', Bounces: 'index', Restitution: 'unit', Crater: 'positive' },
+  Pickup: { Name: 'text', Icon: 'Art', SpawnKind: 'index', Respawn: 'positive', Size: 'positive' },
+  Rules: { Stage: 'Stage', Target: 'count', Hearts: 'count', Countdown: 'positive', Restart: 'positive', Break: 'positive', HitGrace: 'positive', Kick: 'amount', BaseWeapon: 'Weapon', BonusWeapon: 'Weapon', Ammo: 'count', TradeAmmo: 'count', ShieldTime: 'positive', PickupReach: 'positive' },
+  Seat: { Label: 'text', Tint: 'color', First: 'Fighter', Spawn: 'index', RoofSpawn: 'index', Left: 'key', Right: 'key', Up: 'key', Down: 'key', Jump: 'key', Fire: 'key', Dash: 'key', Mouse: 'bool' },
+  Pad: { DeadZone: 'unit', Jump: 'button', AltJump: 'button', Fire: 'button', Trigger: 'button', Dash: 'button', Back: 'button', Start: 'button' },
+  Screen: { Title: 'text', Width: 'count', Height: 'count', WindowWidth: 'count', WindowHeight: 'count', FrameLimit: 'count', SpriteScale: 'positive', Flash: 'positive', Trail: 'positive' },
+  Style: { Ink: 'color', Paper: 'color', Bonus: 'color', Route: 'color', DisplayFont: 'path', TextFont: 'path' },
+  Hotkey: { Pause: 'key', Lobby: 'key', Fullscreen: 'key', Mute: 'key', Capture: 'key' }
+};
+
+const text = v => typeof v === 'string' && v.trim().length > 0;
+const integer = v => Number.isInteger(v) && Math.abs(v) <= 2147483647;
+const number = v => Number.isFinite(v) && v <= 1e6;
+const types = {
+  text: ['string', text],
+  switch: ['string', v => text(v) && /^--[a-z][a-z0-9-]*$/.test(v)],
+  path: ['string', v => text(v) && !isAbsolute(v) && !v.includes(':') && !v.split(/[\\/]/).includes('..')],
+  color: ['uint', v => text(v) && /^[0-9A-Fa-f]{6}$/.test(v), v => `0x${v}FFu`],
+  bool: ['bool', v => typeof v === 'boolean'],
+  int: ['int', integer],
+  index: ['int', v => integer(v) && v >= 0],
+  count: ['int', v => integer(v) && v > 0],
+  positive: ['float', v => number(v) && v > 0, v => `${v}f`],
+  amount: ['float', v => number(v) && v >= 0, v => `${v}f`],
+  unit: ['float', v => number(v) && v >= 0 && v <= 1, v => `${v}f`],
+  key: ['KeyboardKey', v => text(v) && /^(?:[A-Z]|Left|Right|Up|Down|Space|Enter|LeftShift|RightShift|RightControl|Escape|Backspace|F8|F11)$/.test(v), v => `KeyboardKey.${v}`],
+  button: ['GamepadButton', v => text(v) && /^(?:RightFace(?:Left|Down|Right|Up)|(?:Left|Right)Trigger[12]|MiddleRight)$/.test(v), v => `GamepadButton.${v}`]
+};
+
+export function readSheets() {
+  const sheets = {};
+  const folder = join(root, 'sheets');
+  for (const name of readdirSync(folder).filter(n => n.endsWith('.json'))) {
+    const group = JSON.parse(readFileSync(join(folder, name), 'utf8'));
+    for (const [table, rows] of Object.entries(group)) {
+      if (Object.hasOwn(sheets, table)) throw new Error(`Duplicate sheet: ${table}`);
+      sheets[table] = rows;
+    }
+  }
+  return sheets;
+}
+
+export function validate(sheets) {
+  const issues = [];
+  for (const table of Object.keys(sheets)) {
+    if (!Object.hasOwn(schema, table)) issues.push(`${table}: unknown sheet`);
+  }
+  for (const [table, columns] of Object.entries(schema)) {
+    const rows = Object.entries(sheets[table] ?? {});
+    if (!rows.length) issues.push(`${table}: missing or empty sheet`);
+    for (const [id, row] of rows) {
+      const path = `${table}.${id}`;
+      if (!/^[A-Z][A-Za-z0-9]*$/.test(id) || id === 'All' || id === table)
+        issues.push(`${path}: invalid row name`);
+      for (const name of Object.keys(row ?? {})) {
+        if (!Object.hasOwn(columns, name)) issues.push(`${path}.${name}: unknown column`);
+      }
+      for (const [name, type] of Object.entries(columns)) {
+        const value = row?.[name];
+        if (value == null || (typeof value === 'string' && !value.trim()))
+          issues.push(`${path}.${name}: unfilled`);
+        else if (types[type] && !types[type][1](value))
+          issues.push(`${path}.${name}: invalid ${type} (${value})`);
+        else if (!types[type] && (!text(value) || !Object.hasOwn(sheets[type] ?? {}, value)))
+          issues.push(`${path}.${name}: no such row ${type}.${value}`);
+      }
+      if (table === 'Fighter' && (row?.GlideLimit > 0) === (row?.ExtraImpulse > 0))
+        issues.push(`${path}: choose exactly one airborne ability`);
+      if (table === 'Dash' && row?.Duration >= row?.Cooldown)
+        issues.push(`${path}.Cooldown: must leave time between dashes`);
+      if (table === 'Rules' && row?.TradeAmmo > row?.Ammo)
+        issues.push(`${path}.TradeAmmo: must fit a full ammo pickup`);
+    }
+  }
+  if (Object.keys(sheets.Seat ?? {}).length !== 2) issues.push('Seat: a duel requires two seats');
+  const screen = sheets.Screen?.Shared;
+  const cell = sheets.Stage?.[sheets.Rules?.Duel?.Stage]?.Cell;
+  if (screen && cell) {
+    if (screen.Width % cell || screen.Height % cell) issues.push('Stage.Cell: must divide the shared screen');
+    for (const [id, p] of Object.entries(sheets.Passage ?? {})) {
+      if (!p) continue;
+      const [across, along] = p.Horizontal ? [screen.Height, screen.Width] : [screen.Width, screen.Height];
+      for (const key of ['Offset', 'Span', 'NearDepth', 'FarDepth'])
+        if (p[key] % cell) issues.push(`Passage.${id}.${key}: must align with the ${cell}px terrain grid`);
+      if (p.Offset + p.Span + (p.Horizontal ? cell : 0) > across || p.NearDepth + p.FarDepth > along)
+        issues.push(`Passage.${id}: outside the shared screen`);
+      if (p.Span <= 2 * sheets.Motion?.Arena?.Radius) issues.push(`Passage.${id}.Span: no room for a player`);
+    }
+  }
+  return issues;
+}
+
+function checkSources(s) {
+  const issues = [];
+  const config = join(root, 'play', 'games.local.json');
+  if (!statSync(config, { throwIfNoEntry: false })?.isFile())
+    return ['Copy play\\games.example.json to play\\games.local.json and set both installed game folders.'];
+  const paths = JSON.parse(readFileSync(config, 'utf8'));
+  function file(game, name, cell, directory = false) {
+    const base = paths[game];
+    const path = text(base) && resolve(homedir(), base, name);
+    const info = path && statSync(path, { throwIfNoEntry: false });
+    if (directory ? info?.isDirectory() : info?.isFile()) return path;
+    issues.push(`${cell}: missing ${game} ${name}`);
+  }
+  for (const [id, row] of Object.entries(s.Game)) file(id, row.Marker, `Game.${id}.Marker`);
+  for (const [id, row] of Object.entries(s.Cue)) file(row.Game, row.File, `Cue.${id}.File`);
+  for (const [id, row] of Object.entries(s.Stage)) {
+    const map = file(row.Host, row.Map, `Stage.${id}.Map`);
+    for (const name of ['Textures', 'Scenery']) file(row.Host, row[name], `Stage.${id}.${name}`, true);
+    if (map && readFileSync(map).readInt32LE() !== row.Version) issues.push(`Stage.${id}.Version: wrong PMS version`);
+  }
+  for (const [id, row] of Object.entries(s.Archive)) {
+    const pal = file(row.Companion, row.Palette, `Archive.${id}.Palette`);
+    if (pal && readFileSync(pal).toString('ascii', 180, 184) !== 'TILE') issues.push(`Archive.${id}.Palette: expected TILE`);
+    const library = file(row.Companion, row.Library, `Archive.${id}.Library`);
+    if (!library) continue;
+    const data = readFileSync(library);
+    if (data.toString('ascii', 0, 4) !== 'ALIB' || data.readUInt32LE(24) !== row.SetCount) {
+      issues.push(`Archive.${id}: not the expected JJ2 animation library`);
+      continue;
+    }
+    function check(set, index, path, sound = false) {
+      const offset = set < row.SetCount && data.readUInt32LE(28 + set * 4);
+      if (!offset || data.toString('ascii', offset, offset + 4) !== 'ANIM' || !(index < data[offset + (sound ? 5 : 4)]))
+        issues.push(`${path}: missing ${sound ? 'sample' : 'animation'} ${set}:${index}`);
+    }
+    for (const [key, art] of Object.entries(s.Art)) check(art.Set, art.Index, `Art.${key}`);
+    for (const [key, sample] of Object.entries(s.Sample)) check(sample.Set, sample.Index, `Sample.${key}`, true);
+    for (const [key, fighter] of Object.entries(s.Fighter))
+      for (const [name, pose] of Object.entries(s.Pose)) check(fighter.Set, pose.Index, `Fighter.${key} / Pose.${name}`);
+  }
+  return issues;
+}
+
+function generate(sheets) {
+  const lines = ['// Generated by tools/preflight.mjs. Edit sheets, not this file.', 'using Raylib_cs;', 'namespace RicochetPost;'];
+  for (const [table, columns] of Object.entries(schema)) {
+    const fields = Object.entries(columns).map(([name, type]) => `${types[type]?.[0] ?? type + 'Row'} ${name}`);
+    lines.push(`public readonly record struct ${table}Row(string Id, ${fields.join(', ')});`);
+  }
+  lines.push('public static class Sheets {');
+  for (const [table, columns] of Object.entries(schema)) {
+    lines.push(`public static class ${table} {`);
+    for (const [id, row] of Object.entries(sheets[table])) {
+      const args = Object.entries(columns).map(([name, type]) => {
+        const value = row[name];
+        if (!types[type]) return `Sheets.${type}.${value}`;
+        return types[type][2]?.(value) ?? JSON.stringify(value);
+      });
+      lines.push(`public static readonly ${table}Row ${id} = new("${id}", ${args.join(', ')});`);
+    }
+    lines.push(`public static readonly ${table}Row[] All = [${Object.keys(sheets[table]).join(', ')}];`, '}');
+  }
+  return [...lines, '}'].join('\n') + '\n';
+}
+
+if (import.meta.main) {
+  const sheets = readSheets();
+  const issues = validate(sheets);
+  if (!issues.length) issues.push(...checkSources(sheets));
+  if (issues.length) {
+    console.error('Sheet preflight failed:\n' + issues.join('\n'));
+    process.exitCode = 1;
+  } else {
+    const rows = Object.values(sheets).flatMap(table => Object.values(table));
+    console.log(`Preflight: ${rows.length} rows, ${rows.reduce((n, row) => n + Object.keys(row).length, 0)} cells, both game sources verified.`);
+    const output = process.argv[2];
+    if (output) {
+      mkdirSync(dirname(output), { recursive: true });
+      writeFileSync(output, generate(sheets));
+    }
+  }
+}

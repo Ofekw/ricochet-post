@@ -1,0 +1,51 @@
+{
+  "Game": {
+    "Soldat": { "Title": "Soldat 1.7.1.1", "Option": "--soldat", "Marker": "soldat.exe" },
+    "Jazz2": { "Title": "Jazz Jackrabbit 2 1.23 Full", "Option": "--jj2", "Marker": "Jazz2.exe" }
+  },
+  "Stage": {
+    "Arena": { "Host": "Soldat", "Name": "ARENA 3", "Map": "maps\\Arena3.pms", "Version": 11, "Textures": "textures", "Scenery": "scenery-gfx", "CenterX": 40, "CenterY": 0, "Cell": 20 }
+  },
+  "Passage": {
+    "Runway": { "Horizontal": true, "Offset": 440, "Span": 160, "NearDepth": 480, "FarDepth": 380 },
+    "WestDrop": { "Horizontal": false, "Offset": 400, "Span": 160, "NearDepth": 280, "FarDepth": 180 },
+    "EastDrop": { "Horizontal": false, "Offset": 1040, "Span": 160, "NearDepth": 280, "FarDepth": 180 }
+  },
+  "Archive": {
+    "Sprites": { "Companion": "Jazz2", "Library": "Anims.j2a", "Palette": "Castle1.j2t", "SetCount": 109 }
+  },
+  "Pose": {
+    "Stand": { "Index": 76, "Rate": 1 },
+    "Run": { "Index": 68, "Rate": 2 },
+    "Rise": { "Index": 63, "Rate": 1.6 },
+    "Fall": { "Index": 13, "Rate": 1 },
+    "Fire": { "Index": 16, "Rate": 1.5 },
+    "AirFire": { "Index": 39, "Rate": 1.5 },
+    "Glide": { "Index": 28, "Rate": 1.8 },
+    "Tuck": { "Index": 67, "Rate": 2.4 },
+    "Hurt": { "Index": 32, "Rate": 2 }
+  },
+  "Art": {
+    "Bolt": { "Set": 0, "Index": 17 },
+    "Ball": { "Set": 0, "Index": 23 },
+    "Ammo": { "Set": 0, "Index": 25 },
+    "Bubble": { "Set": 0, "Index": 8 },
+    "Water": { "Set": 67, "Index": 10 }
+  },
+  "Sample": {
+    "Zap": { "Set": 0, "Index": 16, "Volume": 0.37 },
+    "Boing": { "Set": 0, "Index": 15, "Volume": 0.45 }
+  },
+  "Cue": {
+    "Change": { "Game": "Soldat", "File": "sfx\\menuclick.wav", "Volume": 0.5 },
+    "Start": { "Game": "Soldat", "File": "sfx\\spawn.wav", "Volume": 0.42 },
+    "Jump": { "Game": "Soldat", "File": "sfx\\jump.wav", "Volume": 0.28 },
+    "Dash": { "Game": "Soldat", "File": "sfx\\roll.wav", "Volume": 0.35 },
+    "Return": { "Game": "Soldat", "File": "sfx\\bounce.wav", "Volume": 0.62 },
+    "Chip": { "Game": "Soldat", "File": "sfx\\colliderhit.wav", "Volume": 0.22 },
+    "Collect": { "Game": "Soldat", "File": "sfx\\pickupgun.wav", "Volume": 0.45 },
+    "Block": { "Game": "Soldat", "File": "sfx\\vesthit.wav", "Volume": 0.45 },
+    "Hit": { "Game": "Soldat", "File": "sfx\\weaponhit.wav", "Volume": 0.4 },
+    "Point": { "Game": "Soldat", "File": "sfx\\capture.wav", "Volume": 0.62 }
+  }
+}

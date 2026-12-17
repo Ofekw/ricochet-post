@@ -1,0 +1,285 @@
+using System.Numerics;
+using RicochetPost;
+using Xunit;
+using static RicochetPost.Sheets;
+
+public class DuelTests
+{
+    private readonly Arena arena = Arena.Load(GameFiles.Open([]));
+
+    private Duel Start()
+    {
+        var duel = new Duel(arena);
+        duel.Tick(new(Fire: true), new(Fire: true));
+        for (int i = 0; i < 3 * Motion.Arena.TickHz && duel.Phase == Phase.Countdown; i++)
+            duel.Tick(default, default);
+        Assert.Equal(Phase.Fight, duel.Phase);
+        return duel;
+    }
+
+    [Theory]
+    [InlineData(0, -1)]
+    [InlineData(1, 0)]
+    public void BothSeatsCanLockInTheSameFighterIndependently(int first, int second)
+    {
+        var duel = new Duel(arena);
+        duel.Tick(new(Move: first), new(Move: second));
+        duel.Tick(new(Fire: true), default);
+        duel.Tick(new(Move: 1), default);
+        Assert.True(duel.One.Ready);
+        Assert.False(duel.Two.Ready);
+        Assert.Equal(Phase.Select, duel.Phase);
+        duel.Tick(default, new(Fire: true));
+        Assert.Equal(Phase.Countdown, duel.Phase);
+        Assert.Equal(first == 0 ? Fighter.Jazz : Fighter.Spaz, duel.One.Character);
+        Assert.Equal(duel.One.Character, duel.Two.Character);
+        Assert.NotEqual(duel.One.Position, duel.Two.Position);
+    }
+
+    [Fact]
+    public void HoldingJumpGlidesWhileASecondPressGivesOnlyTheOtherCharacterLift()
+    {
+        var game = Start();
+        var held = new Controls(Jump: true);
+        for (int i = 0; i < Motion.Arena.TickHz / 3; i++) game.Tick(held, held);
+        Assert.InRange(game.One.Velocity.Y, 1, 130);
+        Assert.True(game.Two.Velocity.Y > 200);
+        game.Tick(default, default);
+        game.Tick(held, held);
+        Assert.True(game.One.Velocity.Y >= 0);
+        Assert.True(game.Two.Velocity.Y < -500);
+        for (int i = 0; i < Motion.Arena.TickHz; i++) game.Tick(default, default);
+        Assert.True(game.One.Grounded && game.Two.Grounded);
+    }
+
+    [Fact]
+    public void ALastMomentJumpStartsOnGoWithoutSpendingTheAirMove()
+    {
+        var game = new Duel(arena);
+        game.Tick(new(Fire: true), new(Fire: true));
+        var jump = new Controls(Jump: true);
+        for (int i = 0; i < 3 * Motion.Arena.TickHz && game.Timer > 0.04f; i++) game.Tick(default, default);
+        game.Tick(jump, jump);
+        for (int i = 0; i < Motion.Arena.TickHz && game.Phase == Phase.Countdown; i++) game.Tick(default, jump);
+        game.Tick(default, jump);
+        Assert.True(game.One.Velocity.Y < -900 && game.Two.Velocity.Y < -900);
+        Assert.False(game.Two.AirJumped);
+    }
+
+    [Fact]
+    public void BothPlayersCanRunOffTheirSideAndKeepMovingOnTheOppositeRunway()
+    {
+        var game = Start();
+        bool left = false, right = false;
+        for (int i = 0; i < 2 * Motion.Arena.TickHz; i++)
+        {
+            var one = game.One.Position;
+            var two = game.Two.Position;
+            game.Tick(new(Move: -1), new(Move: 1));
+            if (game.One.Position.X - one.X > 1500)
+            {
+                Assert.InRange(game.One.Position.X, 835, 840);
+                Assert.True(game.One.Grounded && game.One.Velocity.X < -400);
+                left = true;
+            }
+            if (two.X - game.Two.Position.X > 1500)
+            {
+                Assert.InRange(game.Two.Position.X, -760, -755);
+                Assert.True(game.Two.Grounded && game.Two.Velocity.X > 400);
+                right = true;
+            }
+        }
+        Assert.True(left && right, $"P1 ended at {game.One.Position}, P2 at {game.Two.Position}");
+    }
+
+    [Fact]
+    public void AutoAimCanLandAShotThroughTheNearerScreenEdge()
+    {
+        var game = Start();
+        for (int i = 0; i < 76; i++) game.Tick(new(Move: -1), new(Move: 1));
+        for (int i = 0; i < 30; i++) game.Tick(default, default);
+        game.Tick(default, new(Fire: true));
+        Assert.True(Assert.Single(game.Shots).Velocity.X > 0);
+        for (int i = 0; i < 28; i++) game.Tick(default, default);
+        Assert.True(Assert.Single(game.Shots).Position.X < -600);
+        for (int i = 0; i < 32; i++) game.Tick(default, default);
+        Assert.Equal(Rules.Duel.Hearts - 1, game.One.Health);
+        Assert.Empty(game.Shots);
+    }
+
+    [Fact]
+    public void ATimedDashReturnsTheIncomingShotAndCannotBeSpammed()
+    {
+        var game = Start();
+        game.Tick(new(Fire: true), default);
+        for (int i = 0; i < 44; i++) game.Tick(default, default);
+        var dash = new Controls(Move: -1, Dash: true);
+        game.Tick(default, dash);
+        for (int i = 0; i < 14; i++) game.Tick(default, default);
+        var returned = Assert.Single(game.Shots);
+        Assert.Same(game.Two, returned.Owner);
+        Assert.True(returned.Velocity.X < 0);
+        for (int i = 0; i < 8; i++) game.Tick(default, default);
+        game.Tick(default, dash);
+        Assert.False(game.Two.Dashing);
+        for (int i = 0; i < 60; i++) game.Tick(default, default);
+        Assert.Equal(Rules.Duel.Hearts, game.Two.Health);
+        Assert.Equal(Rules.Duel.Hearts - 1, game.One.Health);
+    }
+
+    [Fact]
+    public void DrillingDownOpensTheActualSpawnPlatformAndCarriesPlayerAndShotFromBottomToTop()
+    {
+        var game = Start();
+        var floor = game.One.Position + Vector2.UnitY * 24;
+        Assert.True(arena.Contact(floor, 2, false, out _));
+        bool shotWrapped = false, fellThrough = false;
+        for (int i = 0; i < 3 * Motion.Arena.TickHz; i++)
+        {
+            var before = game.One.Position;
+            game.Tick(new(Aim: Vector2.UnitY, Fire: true), default);
+            shotWrapped |= game.Shots.Any(s => s.Position.Y < -300 && s.Velocity.Y > 0);
+            if (before.Y - game.One.Position.Y < 850) continue;
+            Assert.True(game.One.Velocity.Y > 0);
+            Assert.InRange(game.One.Position.Y, -450, -440);
+            fellThrough = true;
+            break;
+        }
+        Assert.False(arena.Contact(floor, 2, false, out _));
+        Assert.True(shotWrapped && fellThrough, $"Shot crossed: {shotWrapped}, player: {game.One.Position}");
+        for (int i = 0; i < 10 * Motion.Arena.TickHz && game.Phase == Phase.Fight; i++)
+            game.Tick(new(Fire: true), default);
+        Assert.Equal(Phase.Point, game.Phase);
+        Assert.False(arena.Contact(floor, 2, false, out _));
+        for (int i = 0; i < 2 * Motion.Arena.TickHz && game.Phase == Phase.Point; i++)
+            game.Tick(default, default);
+        Assert.Equal(Phase.Countdown, game.Phase);
+        Assert.True(arena.Contact(floor, 2, false, out _));
+    }
+
+    [Fact]
+    public void BlasterKnockoutsFinishAtFiveAndRequireANewPressForTheRematch()
+    {
+        var game = Start();
+        for (int i = 0; i < 40 * Motion.Arena.TickHz && game.Phase != Phase.Won; i++)
+            game.Tick(new(Fire: true), default);
+        Assert.Equal(Phase.Won, game.Phase);
+        Assert.Equal((5, 0), (game.One.Score, game.Two.Score));
+        game.Tick(new(Fire: true), default);
+        Assert.Equal(Phase.Won, game.Phase);
+        game.Tick(default, default);
+        game.Tick(default, new(Fire: true));
+        Assert.Equal(Phase.Select, game.Phase);
+        Assert.False(game.One.Ready || game.Two.Ready);
+        Assert.Equal((0, 0), (game.One.Score, game.Two.Score));
+    }
+
+    [Fact]
+    public void ATradeMovesTheReplayUpstairsAndTheNextPointSwapsEnds()
+    {
+        var game = Start();
+        var fire = new Controls(Fire: true);
+        for (int i = 0; i < 4 * Motion.Arena.TickHz && game.Phase == Phase.Fight; i++)
+            game.Tick(fire, fire);
+        Assert.Equal(Phase.Point, game.Phase);
+        Assert.Null(game.Winner);
+        for (int i = 0; i < 4 * Motion.Arena.TickHz && game.Phase != Phase.Fight; i++)
+            game.Tick(default, default);
+        Assert.Equal((0, 0), (game.One.Score, game.Two.Score));
+        Assert.True(game.One.Position.Y < 0 && game.Two.Position.Y < 0);
+
+        for (int i = 0; i < 10 * Motion.Arena.TickHz && game.Phase == Phase.Fight; i++)
+            game.Tick(fire, default);
+        Assert.Equal((1, 0), (game.One.Score, game.Two.Score));
+        for (int i = 0; i < 2 * Motion.Arena.TickHz && game.Phase != Phase.Fight; i++)
+            game.Tick(default, default);
+        Assert.Equal(Phase.Fight, game.Phase);
+        Assert.True(game.One.Position.X > game.Two.Position.X);
+        Assert.Equal(Fighter.Jazz, game.One.Character);
+    }
+
+    [Fact]
+    public void MirroredFireResolvesTradesAndSharesTheDecidingSlopeAcrossRematches()
+    {
+        var game = new Duel(arena);
+        game.Tick(default, new(Move: -1));
+        var fire = new Controls(Fire: true);
+        void PlayThrough()
+        {
+            for (int i = 0; i < 90 * Motion.Arena.TickHz && game.Phase != Phase.Won; i++)
+                game.Tick(fire, fire);
+            Assert.Equal(Phase.Won, game.Phase);
+            Assert.True(game.One.Score > 0 && game.Two.Score > 0, "The same seat won every replay.");
+        }
+
+        PlayThrough();
+        var firstWinner = game.Winner;
+        game.Tick(default, default);
+        game.Tick(fire, fire);
+        game.Tick(default, default);
+        PlayThrough();
+        Assert.NotSame(firstWinner, game.Winner);
+    }
+
+    [Fact]
+    public void PausingFreezesTheLiveRoundAndReturningToPicksUnpausesTheNextOne()
+    {
+        var game = Start();
+        game.Tick(new(Fire: true), default);
+        var shot = Assert.Single(game.Shots);
+        var ballAtPause = shot.Position;
+        var playerAtPause = game.Two.Position;
+        game.SetPaused(true);
+        for (int i = 0; i < 2 * Motion.Arena.TickHz; i++)
+            game.Tick(new(Fire: true), new(Move: 1));
+        Assert.Equal(ballAtPause, Assert.Single(game.Shots).Position);
+        Assert.Equal(playerAtPause, game.Two.Position);
+        game.SetPaused(false);
+        game.Tick(default, default);
+        Assert.NotEqual(ballAtPause, shot.Position);
+
+        game.SetPaused(true);
+        game.ChooseAgain();
+        game.Tick(new(Fire: true), new(Fire: true));
+        Assert.Equal(Phase.Countdown, game.Phase);
+        Assert.False(game.Paused);
+        Assert.Empty(game.Shots);
+    }
+
+    [Fact]
+    public void DroppingIntoTheLowerLaneGrantsTemporaryProtection()
+    {
+        var game = Start();
+        for (int tick = 0; tick < Motion.Arena.TickHz * 2 && game.One.Shield <= 0; tick++)
+            game.Tick(new(Move: game.One.Position.X < 12 ? 1 : 0), default);
+        Assert.True(game.One.Shield > 3, $"Missed shield at {game.One.Position}");
+        var cues = new List<CueRow>();
+        game.PlayCue += cues.Add;
+        for (int i = 0; i < 3 * Motion.Arena.TickHz; i++)
+            game.Tick(default, new(Move: game.Two.Position.X > 116 ? -1 : 0, Fire: true));
+        Assert.Contains(Cue.Block, cues);
+        Assert.Equal(Rules.Duel.Hearts, game.One.Health);
+        for (int i = 0; i < Motion.Arena.TickHz; i++) game.Tick(default, new(Fire: true));
+        Assert.Equal(0, game.One.Shield);
+        Assert.True(game.One.Health < Rules.Duel.Hearts);
+        Assert.False(game.Available(Pickup.Shield));
+    }
+
+    [Fact]
+    public void JumpingAroundTheLeftEdgeReachesLiveBouncerAmmoAndBankShots()
+    {
+        var game = Start();
+        for (int i = 0; i < Motion.Arena.TickHz && game.One.Position.X > -308; i++)
+            game.Tick(new(Move: -1), default);
+        for (int i = 0; i < 3 * Motion.Arena.TickHz && game.One.Ammo == 0; i++)
+            game.Tick(new(Move: 1, Jump: i < 80), default);
+        Assert.True(game.One.Ammo > 0, $"Missed upper lane at {game.One.Position}");
+        Assert.False(game.Available(Pickup.Ammo));
+        game.Tick(new(Aim: Vector2.UnitY, Fire: true), default);
+        for (int i = 0; i < 8; i++) game.Tick(default, default);
+        var ball = Assert.Single(game.Shots);
+        Assert.Equal(Weapon.Bouncer, ball.Weapon);
+        Assert.True(ball.Bounces > 0 && ball.Velocity.Y < 0);
+        Assert.Equal(Rules.Duel.Ammo - 1, game.One.Ammo);
+    }
+}

@@ -1,0 +1,18 @@
+{
+  "Seat": {
+    "One": { "Label": "P1", "Tint": "56F4FD", "First": "Jazz", "Spawn": 1, "RoofSpawn": 0, "Left": "A", "Right": "D", "Up": "W", "Down": "S", "Jump": "Space", "Fire": "F", "Dash": "LeftShift", "Mouse": true },
+    "Two": { "Label": "P2", "Tint": "FF88DE", "First": "Spaz", "Spawn": 2, "RoofSpawn": 3, "Left": "Left", "Right": "Right", "Up": "Up", "Down": "Down", "Jump": "RightShift", "Fire": "Enter", "Dash": "RightControl", "Mouse": false }
+  },
+  "Pad": {
+    "Standard": { "DeadZone": 0.24, "Jump": "RightFaceDown", "AltJump": "LeftTrigger1", "Fire": "RightFaceLeft", "Trigger": "RightTrigger2", "Dash": "RightFaceRight", "Back": "RightFaceRight", "Start": "MiddleRight" }
+  },
+  "Screen": {
+    "Shared": { "Title": "Ricochet Post", "Width": 1600, "Height": 900, "WindowWidth": 1280, "WindowHeight": 720, "FrameLimit": 120, "SpriteScale": 1.38, "Flash": 0.12, "Trail": 0.24 }
+  },
+  "Style": {
+    "Arena": { "Ink": "091431", "Paper": "EEFAFF", "Bonus": "C3FC79", "Route": "FFD36B", "DisplayFont": "impact.ttf", "TextFont": "consolab.ttf" }
+  },
+  "Hotkey": {
+    "Shared": { "Pause": "Escape", "Lobby": "Backspace", "Fullscreen": "F11", "Mute": "M", "Capture": "F8" }
+  }
+}

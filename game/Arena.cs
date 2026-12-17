@@ -1,0 +1,184 @@
+using System.Numerics;
+using System.Text;
+using Raylib_cs;
+using static RicochetPost.Sheets;
+
+namespace RicochetPost;
+
+public readonly record struct Vertex(Vector2 Position, Color Tint, Vector2 Uv);
+public readonly record struct Prop(string File, Vector2 Position, Vector2 Size, float Rotation, Color Tint, byte Layer);
+public readonly record struct Contact(Vector2 Normal, float Depth);
+public readonly record struct Triangle(Vertex A, Vertex B, Vertex C, bool Solid);
+
+public sealed class Arena
+{
+    public static readonly Vector2 Size = new(Screen.Shared.Width, Screen.Shared.Height);
+    public static readonly Vector2 Origin = new Vector2(Rules.Duel.Stage.CenterX, Rules.Duel.Stage.CenterY) - Size / 2;
+    public static Vector2 Wrap(Vector2 point)
+    {
+        var laps = (point - Origin) / Size;
+        return point - Size * new Vector2(MathF.Floor(laps.X), MathF.Floor(laps.Y));
+    }
+
+    public static Vector2 Delta(Vector2 from, Vector2 to)
+    {
+        var delta = to - from;
+        return delta - Size * Vector2.Round(delta / Size);
+    }
+
+    public required Color SkyTop { get; init; }
+    public required Color SkyBottom { get; init; }
+    public required string Texture { get; init; }
+    public List<Triangle> Terrain { get; } = [];
+    public List<Prop> Scenery { get; } = [];
+    internal TerrainGrid Ground { get; } = new();
+    private readonly List<(Vector2 Center, float Radius)> cover = [];
+    private readonly List<(int Kind, Vector2 Position)> starts = [];
+
+    public Vector2 Start(SeatRow seat, bool roof = false) => FindSpawn(0, roof ? seat.RoofSpawn : seat.Spawn);
+    public Vector2 Bonus(PickupRow pickup) => FindSpawn(pickup.SpawnKind, 0);
+
+    private Vector2 FindSpawn(int kind, int index)
+    {
+        foreach (var spawn in starts)
+            if (spawn.Kind == kind && index-- == 0) return spawn.Position;
+        throw new InvalidDataException($"Missing spawn type {kind} in {Rules.Duel.Stage.Map}.");
+    }
+
+    public bool Contact(Vector2 center, float radius, bool projectile, out Contact hit)
+    {
+        hit = Ground.Contact(center, radius);
+        // Soldat's circular prop colliders stop projectiles, not players.
+        if (projectile)
+        {
+            foreach (var (position, size) in cover)
+            {
+                if (Ground.IsOpen(position)) continue;
+                var delta = Delta(position, center);
+                var distance = delta.Length();
+                float depth = size + radius - distance;
+                if (depth > hit.Depth)
+                    hit = new(distance > 0 ? delta / distance : -Vector2.UnitY, depth);
+            }
+        }
+        return hit.Depth > 0;
+    }
+
+    public static Arena Load(GameFiles files)
+    {
+        var stage = Rules.Duel.Stage;
+        using var input = new BinaryReader(File.OpenRead(files.Require(stage.Host, stage.Map)));
+        void Skip(int bytes) => input.BaseStream.Seek(bytes, SeekOrigin.Current);
+        int Count(int limit)
+        {
+            int count = input.ReadInt32();
+            if (count < 0 || count > limit) throw new InvalidDataException($"Invalid count {count} in {stage.Map}.");
+            return count;
+        }
+        float Scalar()
+        {
+            float value = input.ReadSingle();
+            if (!float.IsFinite(value)) throw new InvalidDataException($"Invalid coordinate in {stage.Map}.");
+            return value;
+        }
+        Vector2 Point() => new(Scalar(), Scalar());
+        Color Bgra()
+        {
+            var b = input.ReadByte();
+            var g = input.ReadByte();
+            return new Color(input.ReadByte(), g, b, input.ReadByte());
+        }
+        string ImagePath(int capacity, string folder)
+        {
+            int length = input.ReadByte();
+            if (length < 1 || length > capacity) throw new InvalidDataException($"Invalid filename in {stage.Map}.");
+            var name = Encoding.Latin1.GetString(input.ReadBytes(length));
+            Skip(capacity - length);
+            if (Path.GetFileName(name) != name || name.Contains(':')) throw new InvalidDataException("Invalid map art path.");
+            // The 1.7.1.1 maps retain .bmp names but the installed high-resolution art is PNG.
+            return files.Require(stage.Host, Path.Combine(folder, Path.ChangeExtension(name, ".png")));
+        }
+        Vertex ReadVertex()
+        {
+            var pos = Point();
+            Skip(8); // z and reciprocal w
+            return new(pos, Bgra(), Point());
+        }
+
+        if (input.ReadInt32() != stage.Version) throw new InvalidDataException($"Unsupported PMS version in {stage.Map}.");
+        Skip(39);
+        var arena = new Arena { Texture = ImagePath(24, stage.Textures), SkyTop = Bgra(), SkyBottom = Bgra() };
+        Skip(12);
+        int polygons = Count(5000);
+        for (int i = 0; i < polygons; i++)
+        {
+            var a = ReadVertex();
+            var b = ReadVertex();
+            var c = ReadVertex();
+            Skip(36); // three stored perpendicular vectors
+            var kind = input.ReadByte();
+            if (kind is not (0 or 3)) throw new InvalidDataException($"Unsupported polygon {kind} in {stage.Map}.");
+            arena.Terrain.Add(new(a, b, c, kind == 0));
+            if (kind == 0) arena.Ground.Add(a.Position, b.Position, c.Position);
+        }
+        Skip(4);
+        int side = 2 * Count(100) + 1;
+        for (int i = 0; i < side * side; i++) Skip(2 * input.ReadUInt16());
+
+        int props = Count(2000);
+        var placements = new List<(int Style, Prop Prop)>();
+        for (int i = 0; i < props; i++)
+        {
+            bool active = input.ReadBoolean();
+            Skip(1);
+            int style = input.ReadUInt16() - 1;
+            var size = new Vector2(input.ReadInt32(), input.ReadInt32());
+            var pos = Point();
+            float degrees = -Scalar() * 180 / MathF.PI;
+            size *= Point();
+            byte alpha = input.ReadByte();
+            Skip(3);
+            var tint = Bgra();
+            tint.A = alpha;
+            byte layer = input.ReadByte();
+            Skip(3);
+            if (active) placements.Add((style, new("", pos, size, degrees, tint, layer)));
+        }
+        var images = new string[Count(500)];
+        for (int i = 0; i < images.Length; i++)
+        {
+            images[i] = ImagePath(50, stage.Scenery);
+            Skip(4);
+        }
+        foreach (var (style, prop) in placements)
+        {
+            if ((uint)style >= images.Length) throw new InvalidDataException($"Invalid scenery index in {stage.Map}.");
+            arena.Scenery.Add(prop with { File = images[style] });
+        }
+        int colliders = Count(500);
+        for (int i = 0; i < colliders; i++)
+        {
+            bool active = input.ReadBoolean();
+            Skip(3);
+            var pos = Point();
+            float radius = Scalar();
+            if (active) arena.cover.Add((pos, radius));
+        }
+        int spawns = Count(500);
+        for (int i = 0; i < spawns; i++)
+        {
+            bool active = input.ReadBoolean();
+            Skip(3);
+            var pos = new Vector2(input.ReadInt32(), input.ReadInt32());
+            int kind = input.ReadInt32();
+            if (active) arena.starts.Add((kind, pos));
+        }
+        foreach (var seat in Seat.All)
+        {
+            arena.Start(seat);
+            arena.Start(seat, true);
+        }
+        foreach (var pickup in Pickup.All) arena.Bonus(pickup);
+        return arena;
+    }
+}
