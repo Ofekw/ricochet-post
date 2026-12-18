@@ -61,7 +61,9 @@ internal sealed partial class StageView
         for (int i = 0; i < 70; i++)
             DrawPixel(random.Next(SkyWidth), random.Next(59), ColorLerp(high, light.Disc, 0.52f));
         int sun = page == 1 ? 116 : 269, horizon = page == 2 ? 65 : 70;
-        var glow = ColorLerp(Color.Blank, light.Disc, 0.046f);
+        var air = ColorLerp(high, light.Haze, horizon / 105f);
+        var disc = ColorLerp(air, light.Disc, 0.54f);
+        var glow = ColorLerp(Color.Blank, disc, 0.03f);
         for (int r = 46; r > 22; r -= 4) DrawCircle(sun, horizon, r, glow);
         for (int y = -22; y <= 22; y++)
         {
@@ -70,7 +72,7 @@ internal sealed partial class StageView
             if (page == 2 && Math.Abs(y + 6) <= 20)
                 end = Math.Min(half, 9 - (int)MathF.Sqrt(400 - (y + 6) * (y + 6)));
             if (end >= -half)
-                DrawRectangle(sun - half, horizon + y, half + end + 1, 1, ColorLerp(light.Disc, light.Haze, (y + 22) / 56f));
+                DrawRectangle(sun - half, horizon + y, half + end + 1, 1, ColorLerp(disc, air, (y + 22) / 66f));
         }
         // The low sun doubles as a cancellation stamp.
         for (int x = -32; x <= 30; x++)
@@ -149,16 +151,18 @@ internal sealed partial class StageView
         Tower(page == 1 ? 270 : 76, 88, light);
         Tower(page == 1 ? 61 : 327, page == 2 ? 75 : 82, light);
         PaintDocks(light, random);
-        PaintExchange(light, page == 0 ? 143 : 150);
+        PaintExchange(light, page != 0);
     }
 
-    private static void PaintExchange(Light light, int y)
+    private static void PaintExchange(Light light, bool remix)
     {
         const int x = SkyWidth / 2;
-        var wall = ColorLerp(light.Dock, light.Town, 0.52f);
-        var brass = ColorLerp(light.Town, light.Peaks, 0.85f);
-        var glint = ColorLerp(light.Peaks, light.Disc, 0.23f);
-        var shadow = ColorLerp(light.Dock, Ink, 0.24f);
+        int y = remix ? 168 : 149;
+        float contrast = remix ? 0.13f : 0.30f;
+        var wall = ColorLerp(light.Dock, light.Town, 0.64f);
+        var brass = ColorLerp(wall, light.Peaks, contrast);
+        var glint = ColorLerp(wall, light.Haze, contrast);
+        var shadow = ColorLerp(wall, light.Dock, contrast);
         DrawRectangle(x - 29, y, 58, SkyHeight - y, shadow);
         DrawRectangle(x - 22, y, 44, SkyHeight - y, wall);
         DrawCircle(x, y + 53, 16, light.Town);
@@ -179,22 +183,24 @@ internal sealed partial class StageView
                 DrawRectangle(pillar - 5, j, 10, 3, wall);
                 DrawRectangle(pillar - 5, j, 10, 1, light.Town);
             }
+            // Remix shelves can meet the wings and look like a continuous ramp.
+            if (remix) continue;
             for (int i = 0; i < 3; i++)
             {
-                int near = x + side * 18, tip = x + side * (68 - 9 * i);
+                int near = x + side * 18, tip = x + side * (58 - 8 * i);
                 int top = y - 23 + i * 10;
-                DrawTriangle(new(near, top + 9), new(tip, top), new(near, top + 23), shadow);
                 DrawTriangle(new(near, top + 10), new(tip - side * 3, top + 2), new(near, top + 19), brass);
                 DrawTriangle(new(near, top + 13), new(tip - side * 9, top + 5), new(near, top + 18), light.Town);
             }
         }
 
-        DrawCircle(x, y + 3, 34, shadow);
-        DrawCircle(x, y, 32, shadow);
-        DrawCircle(x, y, 30, brass);
-        DrawCircle(x, y, 29, light.Town);
-        for (int i = 0; i < 32; i++)
-            DrawRectanglePro(new(x, y, 4, 2), new(-25, 1), i * 11.25f, i % 4 == 0 ? brass : wall);
+        if (!remix)
+        {
+            DrawCircle(x, y, 30, brass);
+            DrawCircle(x, y, 29, light.Town);
+            for (int i = 0; i < 32; i++)
+                DrawRectanglePro(new(x, y, 4, 2), new(-25, 1), i * 11.25f, i % 4 == 0 ? brass : wall);
+        }
         DrawCircle(x, y, 25, shadow);
         DrawCircle(x, y, 23, wall);
         DrawCircle(x, y, 21, light.Town);
@@ -206,7 +212,7 @@ internal sealed partial class StageView
         DrawTriangle(new(x - 16, y - 9), new(x + 16, y - 9), new(x, y + 5), shadow);
         DrawTriangle(new(x - 16, y - 9), new(x + 16, y - 9), new(x, y + 2), glint);
         DrawCircle(x, y + 3, 4, shadow);
-        DrawCircle(x, y + 3, 2, light.Peaks);
+        DrawCircle(x, y + 3, 2, brass);
     }
 
     private static void Tower(int x, int y, Light light)
@@ -246,6 +252,7 @@ internal sealed partial class StageView
         for (int x = -15; x < SkyWidth; x += 21)
         {
             int y = random.Next(134, 158);
+            if (Math.Abs(x + 11 - SkyWidth / 2) < 48) y = 163;
             DrawRectangle(x, y, 22, SkyHeight - y, iron);
             DrawTriangle(new(x, y), new(x + 22, y), new(x + 22, y - 12), iron);
             for (int i = 0; i < 4; i++)
@@ -348,13 +355,13 @@ internal sealed partial class StageView
         DrawTexturePro(map.Texture, Source(page * SkyWidth, SkyTop, SkyWidth, SkyHeight),
             new(0, 0, ScreenSize.Width, ScreenSize.Height), Vector2.Zero, 0, Color.White);
         bool west = page == 1;
-        int offset = 356 + (int)MathF.Round(MathF.Sin(clock * 0.21f) * 36);
+        int offset = 344 + (int)MathF.Round(MathF.Sin(clock * 0.21f) * 20);
         int x = west ? ScreenSize.Width - offset - 180 : offset;
-        int y = 219 + (int)MathF.Round(MathF.Sin(clock * 0.84f) * 6);
+        int y = 197 + (int)MathF.Round(MathF.Sin(clock * 0.84f) * 6);
         var ship = Source(3 * SkyWidth, SkyTop, 90, 44);
         if (west) ship.Width = -ship.Width;
         var tint = page switch { 1 => new Color(143, 226, 238), 2 => new Color(204, 210, 255), _ => Color.White };
-        DrawTexturePro(map.Texture, ship, new(x, y, 180, 88), Vector2.Zero, 0, tint);
+        DrawTexturePro(map.Texture, ship, new(x, y, 180, 88), Vector2.Zero, 0, Fade(tint, 0.43f));
         foreach (var ledge in Landing.All)
         {
             if (ledge.Y >= Passage.Runway.Offset) continue;
