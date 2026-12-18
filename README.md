@@ -26,7 +26,9 @@ Use left and right to adjust a rule. Select it to reset just that value, or choo
 
 One controller goes to P1 in solo or P2 in a two-player duel. Two controllers work together. Hold jump to glide as Jazz, or tap it again in midair as Spaz. Hold fire to track your rival, even through a screen edge. Aim up or down to override it; P1 can also hold the left mouse button to aim and fire freely.
 
-Follow the yellow arrows to run out one side or fall through the bottom and come back at the top. Players and shots keep their momentum. Fire down to cut through a striped runway. The riveted blue steel never breaks, so there's always somewhere to land. When the line under your tag turns gold, dash into an incoming shot to send it back.
+Follow the yellow arrows to run out one side or fall through the bottom and come back at the top. Players and shots keep their momentum. Fire down to cut through a striped runway. The riveted blue steel never breaks, so there's always somewhere to land. When the bar under your tag fills and the gold chevrons appear, dash into an incoming shot to send it back.
+
+Match the tag above your fighter to the hearts in the top corner. In a multi-life match, the portrait beside the hearts counts remaining lives. The number under the flag between the scores is the target.
 
 By default, each fighter starts with four health and one life. A Blaster hit costs one. Grab the upper ammo pack for six Bouncers that bank off terrain and hit for two, or drop down the middle for a 3.5-second shield. Leave the shield pickup before trying to collect it again.
 

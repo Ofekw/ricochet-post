@@ -141,10 +141,9 @@ internal sealed partial class MatchView : IDisposable
             }
             foreach (var shot in game.Shots) Projectile(shot);
             Effects();
-            var gap = game.Two.Position - game.One.Position;
-            int split = gap.LengthSquared() < 82 * 82 ? (gap.X >= 0 ? 32 : -32) : 0;
-            DrawPlayer(game.One, -split);
-            DrawPlayer(game.Two, split);
+            DrawPlayer(game.One);
+            DrawPlayer(game.Two);
+            PlayerTags();
             if (!game.Paused && game.Phase == Phase.Countdown)
             {
                 int n = (int)MathF.Ceiling(game.Timer * 3 / game.CountIn);
@@ -290,7 +289,7 @@ internal sealed partial class MatchView : IDisposable
         if (x != 0 && y != 0) yield return p + new Vector2(x, y);
     }
 
-    private void DrawPlayer(Player player, int shift)
+    private void DrawPlayer(Player player)
     {
         if (player.Health == 0) return;
         var pos = World(player.Position);
@@ -309,18 +308,6 @@ internal sealed partial class MatchView : IDisposable
             lift = (idle.Height + idle.OffsetY) * Size.SpriteScale - Motion.Arena.Radius;
         }
         foreach (var copy in Copies(pos, 100)) Body(player, copy, frame, tint, lift);
-
-        int side = pos.Y < 190 ? 1 : -1;
-        if (shift == 0 && player.Aim.Y * side > 0.9f) shift = player.Aim.X > 0 ? -48 : 48;
-        int margin = 31 + Math.Abs(shift);
-        float tagX = Math.Clamp(pos.X, margin, Size.Width - margin) + shift;
-        float tagY = pos.Y + (side > 0 ? 69 : -Math.Max(69, 24 + lift - frame.OffsetY * Size.SpriteScale));
-        DrawLineEx(new(tagX, tagY - side * 14), new(pos.X, pos.Y + side * 39), 4, tint);
-        Strip(tagX - 28, tagY - 15, 52, 34, 5, Ink);
-        Strip(tagX - 25, tagY - 12, 46, 25, 4, tint);
-        Text(Label(player), tagX, tagY, 23, Ink);
-        float ready = 1 - player.DashCooldown / player.DashRules.Cooldown;
-        Strip(tagX - 25, tagY + 15, 46 * ready, 4, 1, player.DashCooldown == 0 ? Gold : tint);
     }
 
     private void Body(Player player, Vector2 pos, SpriteFrame frame, Color tint, float lift)
@@ -406,7 +393,7 @@ internal sealed partial class MatchView : IDisposable
             if (kind == ImpactKind.Return)
             {
                 float x = Math.Clamp(at.X, 75, Size.Width - 75);
-                float y = at.Y < 210 ? at.Y + 99 : at.Y - 99;
+                float y = at.Y < 210 ? at.Y + 155 : at.Y - 155;
                 Strip(x - 69, y - 17, 130, 34, 8, Ink);
                 Text("RETURN!", x, y, 30, Gold, true);
             }
@@ -430,34 +417,6 @@ internal sealed partial class MatchView : IDisposable
             var color = i % 2 == 0 ? Paper : tint;
             DrawLineEx(pos + ray * (6 + t * 38), pos + ray * (33 + t * 24), 5, Fade(color, 1 - t));
         }
-    }
-
-    private void Score()
-    {
-        Strip(665, 0, 250, 86, 20, Fade(Ink, 0.94f));
-        Text($"{game.One.Score}", 743, 38, 65, GetColor(Seat.One.Tint), true);
-        Text(":", 800, 37, 50, Paper, true);
-        Text($"{game.Two.Score}", 857, 38, 65, GetColor(Seat.Two.Tint), true);
-        Text($"FIRST TO {game.Round.Target}", 800, 108, 22, Paper);
-        foreach (var player in new[] { game.One, game.Two })
-        {
-            var tint = GetColor(player.Seat.Tint);
-            bool left = player == game.One;
-            int x = left ? 170 : Size.Width - 170;
-            Strip(x - 173, 0, 342, 90, left ? 22 : -22, Fade(Ink, 0.94f));
-            string lives = game.Round.Lives > 1 ? $"   x{player.Lives} {(player.Lives == 1 ? "LIFE" : "LIVES")}" : "";
-            Text($"{Label(player)}  /  {player.Character.Name.ToUpperInvariant()}{lives}", x, 26, 34, Paper, true);
-            float width = 252f / game.Round.Hearts;
-            for (int i = 0; i < game.Round.Hearts; i++)
-                Strip(x - 126 + (left ? i : game.Round.Hearts - 1 - i) * width, 56, width - 6, 16, 6,
-                    i < player.Health ? tint : Fade(Paper, 0.18f));
-            if (player.Ammo > 0)
-                Text($"{player.CurrentWeapon.Name} x{player.Ammo}", x, 111, 25, Bonus);
-            else if (game.Round.Arsenal != (int)Loadout.Mixed)
-                Text($"{player.CurrentWeapon.Name} ONLY", x, 111, 25, Bonus);
-        }
-        if (!game.Paused && game.Phase != Phase.Won)
-            Text($"{Key(Keys.Pause)} / {Button(Buttons.Start)}   pause", 800, 870, 22, Paper);
     }
 
     private void Banner(string title, string hint, Color tint)
