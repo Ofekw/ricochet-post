@@ -77,6 +77,7 @@ internal sealed partial class MatchView
     private static void ChoiceIcon(ChoiceRow? choice, Vector2 at, Color tint)
     {
         Vector2 P(float x, float y) => at + new Vector2(x, y);
+        var cut = tint.Equals(Ink) ? Gold : Ink;
         if (choice == Choice.Layout)
         {
             for (int i = -1; i <= 1; i++)
@@ -102,7 +103,6 @@ internal sealed partial class MatchView
             DrawRectangleRounded(new(P(-25, -16), new Vector2(50, 28)), 0.72f, 6, tint);
             DrawLineEx(P(-16, -4), P(-22, 17), 17, tint);
             DrawLineEx(P(16, -4), P(22, 17), 17, tint);
-            var cut = tint.Equals(Ink) ? Gold : Ink;
             DrawLineEx(P(-21, -3), P(-5, -3), 5, cut);
             DrawLineEx(P(-13, -11), P(-13, 5), 5, cut);
             DrawCircleV(P(9, 1), 3.5f, cut);
@@ -112,6 +112,44 @@ internal sealed partial class MatchView
         {
             DrawRing(at, 16, 23, -58, 238, 36, tint);
             DrawLineEx(P(0, -25), P(0, 1), 7, tint);
+        }
+        else if (choice == Choice.Roll)
+        {
+            DrawRectangleRounded(new(P(-21, -21), new Vector2(42, 42)), 0.28f, 4, tint);
+            for (int i = -1; i <= 1; i++)
+            {
+                DrawCircleV(P(11 * i, 11 * i), 4, cut);
+                if (i != 0) DrawCircleV(P(11 * i, -11 * i), 4, cut);
+            }
+        }
+        else if (choice == Choice.Seed)
+        {
+            for (int i = -1; i <= 1; i += 2)
+            {
+                DrawLineEx(P(-23, i * 9), P(23, i * 9), 6, tint);
+                DrawLineEx(P(i * 9 + 5, -23), P(i * 9 - 5, 23), 6, tint);
+            }
+        }
+        else if (choice == Choice.Original)
+        {
+            DrawRing(at, 15, 22, -165, 144, 36, tint);
+            DrawTriangle(P(-27, -20), P(-25, 1), P(-6, -8), tint);
+        }
+        else if (choice == Choice.Done)
+        {
+            DrawLineEx(P(-22, -2), P(-5, 16), 9, tint);
+            DrawLineEx(P(-11, 16), P(22, -18), 9, tint);
+        }
+        else if (choice == Choice.Rival) Courier(at, Pink, 0.94f, true);
+    }
+
+    private static void DifficultyBars(Vector2 at, int level, Color tint)
+    {
+        for (int i = 0; i < Cpu.All.Length; i++)
+        {
+            float height = 16 + i * 14;
+            DrawRectangleV(at + new Vector2(-24 + i * 18, 22 - height), new(12, height),
+                i <= level ? tint : Fade(tint, 0.27f));
         }
     }
 

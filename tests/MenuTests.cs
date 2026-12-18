@@ -7,6 +7,60 @@ public class MenuTests
     private readonly Arena arena = Arena.Load(GameFiles.Open([]));
 
     [Fact]
+    public void SoloArrowsSetTheDifficultyThatOpensAndStarts()
+    {
+        var menu = new GameMenu(arena);
+        menu.Navigate(MenuKey.Left);
+        Assert.Equal(Cpu.Cracked.Name, menu.Selected.Value);
+        MenuInput.Point(menu, new(620, 234), click: true);
+        Assert.Equal(Cpu.Easy.Name, menu.Selected.Value);
+        MenuInput.Point(menu, new(428, 234), click: true);
+        menu.Navigate(MenuKey.Accept);
+        Assert.Equal(Cpu.Cracked.Name, menu.Selected.Name);
+        menu.Navigate(MenuKey.Accept);
+        Assert.Equal(Cpu.Cracked, menu.Match.Opponent);
+    }
+
+    [Fact]
+    public void MapArrowsStepButTheValueAndPostcardOpenTheMap()
+    {
+        var menu = new GameMenu(arena);
+        MenuInput.Point(menu, new(428, 473), click: true);
+        Assert.Equal(Generator.Remix.MaxSeed, arena.Seed);
+        MenuInput.Point(menu, new(620, 473), click: true);
+        Assert.Equal(0, arena.Seed);
+        MenuInput.Point(menu, new(522, 473), click: true);
+        Assert.Equal(MenuPage.Map, menu.Page);
+        MenuInput.Point(menu, new(1460, 846), click: true);
+        Assert.Equal(Choice.Layout.Name, menu.Selected.Name);
+        MenuInput.Point(menu, new(1100, 426), click: true);
+        Assert.Equal(MenuPage.Map, menu.Page);
+        Assert.Equal(0, arena.Seed);
+    }
+
+    [Fact]
+    public void BackFromFighterSelectReturnsToTheChoiceThatOpenedIt()
+    {
+        var menu = new GameMenu(arena);
+        Choose(menu, Choice.Local.Name);
+        menu.Navigate(MenuKey.Back);
+        Assert.Equal(MenuPage.Home, menu.Page);
+        Assert.Equal(Choice.Local.Name, menu.Selected.Name);
+
+        Choose(menu, Choice.Solo.Name);
+        Choose(menu, Choice.Rival.Name);
+        var rival = menu.Rival;
+        Choose(menu, Cpu.Hard.Name);
+        menu.Navigate(MenuKey.Back);
+        Assert.Equal(MenuPage.Cpu, menu.Page);
+        Assert.Equal(Cpu.Hard.Name, menu.Selected.Name);
+        Assert.Equal(rival, menu.Rival);
+        menu.Navigate(MenuKey.Back);
+        Assert.Equal(MenuPage.Home, menu.Page);
+        Assert.Equal(Choice.Solo.Name, menu.Selected.Name);
+    }
+
+    [Fact]
     public void HoldingAnArrowSetsSoundAndFullscreenOnceInsteadOfFlippingThem()
     {
         var menu = new GameMenu(arena);

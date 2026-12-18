@@ -83,10 +83,42 @@ public readonly record struct Couch(int FirstPad, int SecondPad)
     }
 }
 
-internal sealed class MenuInput
+public sealed class MenuInput
 {
+    private static readonly MenuKey[] prompts = Enum.GetValues<MenuKey>();
     private MenuKey? held;
     private double repeatAt;
+
+    public static bool Point(GameMenu menu, Vector2 point, bool click)
+    {
+        bool Inside(Rectangle area) => point.X >= area.X && point.X < area.X + area.Width
+            && point.Y >= area.Y && point.Y < area.Y + area.Height;
+        if (menu.Items.Count == 0) return false;
+        if (click)
+        {
+            foreach (var key in prompts)
+            {
+                if (!Inside(MenuLayout.Prompt(menu, key))) continue;
+                menu.Navigate(key, new(Fire: true));
+                return true;
+            }
+        }
+        for (int i = 0; i < menu.Items.Count; i++)
+        {
+            var row = MenuLayout.Row(menu, i);
+            bool postcard = click && menu.Page == MenuPage.Home && menu.Items[i].Choice == Choice.Layout
+                && Inside(MenuLayout.Postcard);
+            if (!postcard && !Inside(row)) continue;
+            menu.Focus(i);
+            if (!click) return false;
+            var action = menu.Selected.Adjustable && Inside(MenuLayout.Arrow(row, false)) ? MenuKey.Left
+                : menu.Selected.Adjustable && Inside(MenuLayout.Arrow(row, true)) ? MenuKey.Right
+                : MenuKey.Accept;
+            menu.Navigate(action, new(Fire: true));
+            return true;
+        }
+        return false;
+    }
 
     public void Read(GameMenu menu, Couch couch)
     {
@@ -122,19 +154,7 @@ internal sealed class MenuInput
         if (click || GetMouseDelta() != Vector2.Zero)
         {
             var mouse = StageView.MouseWorld(GetMousePosition(), MatchView.Viewport) - Arena.Origin;
-            for (int i = 0; i < menu.Items.Count; i++)
-            {
-                var row = MatchView.MenuBounds(menu, i);
-                if (!CheckCollisionPointRec(mouse, row)) continue;
-                menu.Focus(i);
-                if (!click) break;
-                float fromRight = row.X + row.Width - mouse.X;
-                var key = menu.Selected.Adjustable && fromRight < MatchView.ValueWidth
-                    ? (fromRight < MatchView.ValueWidth / 2 ? MenuKey.Right : MenuKey.Left)
-                    : MenuKey.Accept;
-                menu.Navigate(key, new(Fire: true));
-                return;
-            }
+            if (Point(menu, mouse, click)) return;
         }
         float wheel = GetMouseWheelMove();
         if (wheel != 0) menu.Navigate(wheel > 0 ? MenuKey.Up : MenuKey.Down);

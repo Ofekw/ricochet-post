@@ -4,11 +4,11 @@ Fire off the right edge of Soldat's Arena 3 and watch the left.
 
 Open `play\local\RicochetPost.exe` on Windows. For a private Windows x64 playtest ZIP, extract it into a new folder and run `Play.cmd` with your two installed game folders.
 
-Choose **Solo vs CPU** to practice or **Local 2P** for a shared-screen duel. In solo, use **CPU fighter** to pick your rival before selecting **Easy**, **Hard** or **Cracked**. Pick Jazz or Spaz, then press **F** for P1 and **Enter** for P2, or **A** on a controller. Both players can pick the same fighter. No server or online matchmaking is involved.
+Choose **Solo** to practice or **Local 2P** for a shared-screen duel. On Solo, press left or right to choose **Easy**, **Hard** or **Cracked**. Open Solo to pick a **CPU fighter** and confirm the difficulty. Pick Jazz or Spaz, then press **F** for P1 and **Enter** for P2, or **A** on a controller. Both players can pick the same fighter. Back from fighter selection returns to the option that opened it. No server or online matchmaking is involved.
 
 ## Set up a match
 
-Use the arrow keys, WASD or a controller to move through the menus. Press **Enter / F / A on a controller** to select and **Esc / B on a controller** to go back. You can also click a row or its left and right arrows.
+Use the arrow keys, WASD or a controller to move through the menus. Press **Enter / F / A on a controller** to select and **Esc / B on a controller** to go back. You can also click a row, its arrows, the bottom controls or the arena postcard.
 
 **Arena** previews the layout, starting positions and enabled pickups. Type a seed from `0001` to `9999` to replay a generated layout, or `0000` for Arena 3. Press **R** or controller **Y** to roll a new map from the main menu, arena preview or CPU screen.
 

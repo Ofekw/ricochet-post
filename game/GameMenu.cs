@@ -39,6 +39,7 @@ public sealed class GameMenu
     public bool Muted { get; set; }
     public bool Fullscreen { get; set; }
     public string MapName => arena.Seed == 0 ? Rules.Duel.Stage.Name : $"MIX {arena.Seed:0000}";
+    public bool CanShuffle => Page is MenuPage.Map or MenuPage.Home or MenuPage.Cpu;
     public bool ExitRequested { get; private set; }
     public event Action? Click;
 
@@ -55,7 +56,7 @@ public sealed class GameMenu
         digits = 0;
         if (key == MenuKey.Shuffle)
         {
-            if (Page is not (MenuPage.Map or MenuPage.Home or MenuPage.Cpu)) return;
+            if (!CanShuffle) return;
             Roll();
         }
         else if (key == MenuKey.Back)
@@ -65,6 +66,10 @@ public sealed class GameMenu
                 case MenuPage.Home: Open(MenuPage.Quit); break;
                 case MenuPage.Play: Pause(); break;
                 case MenuPage.Pause: Resume(); break;
+                case MenuPage.Fighters when history.Count > 0:
+                    Match.ChooseAgain(resetSides: true);
+                    Back();
+                    break;
                 case MenuPage.Fighters or MenuPage.Finish: Home(); break;
                 default: Back(); break;
             }
@@ -110,12 +115,19 @@ public sealed class GameMenu
         arena.SelectMap((arena.Seed + step + count) % count);
     }
 
+    private static T Cycle<T>(T[] options, T current, int step) =>
+        options[(Array.IndexOf(options, current) + step + options.Length) % options.Length];
+
     public void Tick(Controls one, Controls two)
     {
         if (Page is not (MenuPage.Play or MenuPage.Fighters)) return;
         Match.Tick(AfterMenu(one, ref heldOne), AfterMenu(two, ref heldTwo));
         if (Match.Phase == Phase.Won) Show(MenuPage.Finish);
-        else if (Page == MenuPage.Fighters && Match.Phase != Phase.Select) Show(MenuPage.Play);
+        else if (Page == MenuPage.Fighters && Match.Phase != Phase.Select)
+        {
+            history.Clear();
+            Show(MenuPage.Play);
+        }
     }
 
     // Only suppress the button that closed the menu, and only until its first release.
@@ -149,9 +161,9 @@ public sealed class GameMenu
     private void Start(CpuRow? cpu, bool rematch = false)
     {
         heldOne = heldTwo = default;
-        history.Clear();
         Match.Configure(Settings, cpu, cpu == null ? null : Rival);
-        Show(MenuPage.Fighters);
+        if (Page is MenuPage.Home or MenuPage.Cpu) Open(MenuPage.Fighters);
+        else Show(MenuPage.Fighters);
         if (rematch) Tick(new(Fire: true), new(Fire: true));
     }
 
@@ -177,7 +189,8 @@ public sealed class GameMenu
         switch (page)
         {
             case MenuPage.Home:
-                Add(Choice.Solo, () => Open(MenuPage.Cpu, Array.IndexOf(Cpu.All, Difficulty)), () => Difficulty.Name);
+                Add(Choice.Solo, () => Open(MenuPage.Cpu, Array.IndexOf(Cpu.All, Difficulty)),
+                    () => Difficulty.Name, step => Difficulty = Cycle(Cpu.All, Difficulty, step));
                 Add(Choice.Local, () => Start(null));
                 Add(Choice.Layout, () => Open(MenuPage.Map), () => MapName, StepSeed);
                 Add(Choice.Settings, () => Open(MenuPage.Settings));
@@ -187,8 +200,8 @@ public sealed class GameMenu
             case MenuPage.Cpu:
                 foreach (var level in Cpu.All)
                     items.Add(new(level.Name, level.Hint, () => { Difficulty = level; Start(level); }, null, null));
-                void Cycle(int step) => Rival = Fighter.All[(Array.IndexOf(Fighter.All, Rival) + step + Fighter.All.Length) % Fighter.All.Length];
-                Add(Choice.Rival, () => Cycle(1), () => Rival.Name, Cycle);
+                void SwitchRival(int step) => Rival = Cycle(Fighter.All, Rival, step);
+                Add(Choice.Rival, () => SwitchRival(1), () => Rival.Name, SwitchRival);
                 break;
             case MenuPage.Map:
                 Add(Choice.Roll, Roll);
