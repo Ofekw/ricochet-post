@@ -24,35 +24,40 @@ internal sealed partial class MatchView
         return clock - change.Born < 0.36f ? change.Restored : 0;
     }
 
-    private void SeatStamp(Player player, float x, float y)
+    private void SeatStamp(Player player, float x, float y, bool compact = false)
     {
         var tint = GetColor(player.Seat.Tint);
-        Strip(x - 30, y - 16, 54, 32, 6, tint);
+        float width = compact ? 34 : 54;
+        Strip(x - width / 2 - 3, y - 16, width, 32, 6, tint);
         string label = Label(player);
-        Text(label, x, y - 1, label.Length > 2 ? 28 : 34, Ink, true);
+        Text(label, x, y - 1, label.Length > 2 ? (compact ? 24 : 28) : 34, Ink, true);
     }
 
-    private static void Express(Vector2 center, Color color)
+    private static void Express(Vector2 center, Color color, int direction = 1)
     {
         for (int i = 0; i < 2; i++)
         {
-            var tip = center + new Vector2(i * 10 - 1, 0);
-            DrawLineEx(tip - new Vector2(7, 10), tip, 5, color);
-            DrawLineEx(tip, tip - new Vector2(7, -10), 5, color);
+            var tip = center + new Vector2((i * 10 - 1) * direction, 0);
+            DrawLineEx(tip - new Vector2(7 * direction, 10), tip, 5, color);
+            DrawLineEx(tip, tip - new Vector2(7 * direction, -10), 5, color);
         }
     }
 
-    private static void ReturnArrow(Vector2 center, Vector2 heading)
+    private static void ReturnArrow(Vector2 center, Vector2 heading, bool option = false)
     {
-        Strip(center.X - 16, center.Y - 16, 28, 32, 5, Gold);
+        // Only a completed return gets a filled stamp.
+        if (!option) Strip(center.X - 16, center.Y - 16, 28, 32, 5, Gold);
+        var color = option ? Gold : Ink;
+        float scale = option ? 0.8f : 1;
+        heading *= scale;
         var side = new Vector2(-heading.Y, heading.X);
         var bend = center - heading * 4 - side * 2;
         float angle = MathF.Atan2(heading.Y, heading.X) * 180 / MathF.PI;
-        DrawRing(bend, 4, 10, angle + 90, angle + 270, 12, Ink);
-        DrawLineEx(bend - side * 7, bend - side * 7 + heading * 11, 6, Ink);
+        DrawRing(bend, 4 * scale, 10 * scale, angle + 90, angle + 270, 12, color);
+        DrawLineEx(bend - side * 7, bend - side * 7 + heading * 11, 6 * scale, color);
         var neck = center + side * 5;
-        DrawLineEx(bend + side * 7, neck + heading, 6, Ink);
-        DrawTriangle(neck + heading * 13, neck - side * 8, neck + side * 8, Ink);
+        DrawLineEx(bend + side * 7, neck + heading, 6 * scale, color);
+        DrawTriangle(neck + heading * 13, neck - side * 8, neck + side * 8, color);
     }
 
     private void PlayerTags()
@@ -101,7 +106,6 @@ internal sealed partial class MatchView
         DrawLineEx(at, tip, 9, Ink);
         DrawLineEx(at, tip, 5, tint);
         Strip(x - 48, y - 21, 88, 47, 8, Ink);
-        SeatStamp(player, x - 13, y - 1);
         bool ready = player.DashCooldown == 0;
         float charge = 1 - player.DashCooldown / player.DashRules.Cooldown;
         Strip(x - 44, y + 18, 80, 6, 1, Fade(Paper, 0.2f));
@@ -121,8 +125,15 @@ internal sealed partial class MatchView
             hurt = 1 - (clock - spark.Born) / Size.Trail;
             break;
         }
-        // Arc can send a shot back without spending the ready dash underneath.
+        int counter = player == game.One ? fuseSide.One : fuseSide.Two;
+        if (heading != Vector2.Zero) counter = 0;
+        SeatStamp(player, counter == 0 ? x - 13 : x, y - 1, compact: counter != 0);
         if (heading != Vector2.Zero) ReturnArrow(new(x + 27, y - 1), heading);
+        else if (counter != 0)
+        {
+            ReturnArrow(new(x + counter * 32, y - 1), Vector2.UnitX * counter, option: true);
+            Express(new(x - counter * 31, y), Gold, -counter);
+        }
         else if (ready) Express(new(x + 27, y), Gold);
 
         float side = player == game.One ? -72 : 72;

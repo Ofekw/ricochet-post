@@ -34,7 +34,7 @@ One controller goes to P1 in solo or P2 in a two-player duel. Two controllers wo
 
 Follow the gold gates to run out one side or fall through the bottom and come back at the top. Players and shots keep their momentum. Light rims mark landing surfaces. Fire down to cut through the orange striped deck or the stacked parcels on generated maps. The riveted blue steel never breaks, so there's always somewhere to land. When the bar under your tag fills and the gold chevrons appear, dash into an incoming shot to send it back.
 
-Match the tag above your fighter to the hearts in the top corner. A cracked heart beside the tag marks a hit. In a multi-life match, the portrait beside the hearts counts remaining lives. The number under the flag between the scores is the target. Shot trails follow the shooter's color. Watch for matching marks at both edges when a shot crosses. A gold U-turn arrow flashes on the tag of the fighter who sent a shot back and points in its new direction.
+Match the tag above your fighter to the hearts in the top corner. A cracked heart beside the tag marks a hit. In a multi-life match, the portrait beside the hearts counts remaining lives. The number under the flag between the scores is the target. Shot trails follow the current owner's color. Watch for matching marks at both edges when a shot crosses. After a return, a solid gold tab flashes on your tag. Its arrow points in the shot's new direction.
 
 The weapon mark beside your hearts shows what you'll fire next. A number counts shots left; the sideways eight means unlimited shots. Spend your last round in Mixed and the mark switches to the Blaster. It disappears while you're knocked out.
 
@@ -53,7 +53,9 @@ In Mixed, the left steel runway offers a limited weapon. The map seed sets the f
 
 In Mixed, dig through the left deck and drop out the bottom to reach the upper-left rack. Cycle starts with **Fuse** on `0000`, **Cluster** on `0001`, **Pin** on `0002` and **Hook** on `0003`, then repeats every four seeds. Hook packs hold four shots; the other three packs hold three each. Use **Upper left weapon** in **Shaft drops** to keep getting the same pack.
 
-A Fuse charge plants on contact and the ring counts down for 0.45 seconds. Dash into an enemy charge before the ring runs out to kick it back and restart the timer on its next landing. A blast costs two hearts. Steel blocks it.
+A Fuse charge plants on contact. The small ring counts down for 0.45 seconds. The outer marks show the blast's reach and turn white when the opposing fighter's center is in range. Steel blocks the blast, which normally costs two hearts.
+
+If a gold arrow and chevrons flank your tag, dash toward the arrow to kick the charge back. The timer restarts on its next landing. The chevrons mean your dash is ready. To escape instead, dash away early enough to clear the outer marks.
 
 Hold fire to lob a Cluster and release to split it into five shards. If you dash into the lob, keep fire held to take over the split. Let go to send the shards back. A lob that hits terrain splits on impact.
 

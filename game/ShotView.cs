@@ -11,6 +11,7 @@ internal sealed partial class MatchView
     private readonly record struct Flight(Vector2 At, Vector2 Tail, Player Owner, int Banks, float Turned, bool Recalling);
     private readonly record struct ContactStroke(Vector2 Back, Vector2 Heading, Color Tint);
     private Dictionary<Shot, Flight> flights = [], previousFlights = [];
+    private (int One, int Two) fuseSide;
     private readonly List<(Vector2 At, Vector2 Axis, Color Tint, float Born)> crossings = [];
 
     private float BlastRadius(Vector2 position, Player owner)
@@ -160,6 +161,7 @@ internal sealed partial class MatchView
 
     private void ShotTrails()
     {
+        fuseSide = default;
         (flights, previousFlights) = (previousFlights, flights);
         flights.Clear();
         Span<Vector2> copies = stackalloc Vector2[4];
@@ -174,6 +176,7 @@ internal sealed partial class MatchView
                 TrackCrossing(known ? last.At : World(shot.Owner.Muzzle), at, shot.Returned ? Gold : tint);
             if (shot.Armed)
             {
+                FuseFootprint(shot, at, tint, copies);
                 flights[shot] = new(at, at, shot.Owner, shot.Bounces, 0, false);
                 continue;
             }
@@ -211,6 +214,47 @@ internal sealed partial class MatchView
             }
         }
         DrawCrossings();
+    }
+
+    private void FuseFootprint(Shot shot, Vector2 at, Color tint, Span<Vector2> copies)
+    {
+        // The blast tests the fighter's center, not the hole or the sprite's feet.
+        float reach = shot.Weapon.Crater + Motion.Arena.Radius;
+        var target = shot.Owner == game.One ? game.Two : game.One;
+        var gap = Arena.Delta(shot.Position, target.Position);
+        float distance = gap.Length();
+        bool inside = distance <= reach && !arena.Ground.CrossesSteel(shot.Position, gap, 0);
+        // Only offer a fresh dash in contact, with room for its first horizontal step.
+        if (inside && distance <= shot.Weapon.Radius + Motion.Arena.Radius
+            && target.DashCooldown == 0 && !target.Previous.Dash && Math.Abs(gap.X) >= target.DashRules.Speed * Duel.Step)
+        {
+            if (target == game.One) fuseSide.One = -Math.Sign(gap.X);
+            else fuseSide.Two = -Math.Sign(gap.X);
+        }
+        bool onSteel = arena.Ground.CrossesSteel(shot.Position, Vector2.UnitY * 34, 0);
+        var centers = Copies(at, reach + 8, copies);
+        for (int i = 0; i < 8; i++)
+        {
+            var (y, x) = MathF.SinCos(i * MathF.Tau / 8);
+            var offset = new Vector2(x, y) * reach;
+            if (arena.Ground.CrossesSteel(shot.Position, offset, 0)) continue;
+            var tangent = new Vector2(-y, x) * (i % 2 == 0 ? 14 : 8) * (inside ? 1 : 0.7f);
+            foreach (var center in centers)
+            {
+                var stop = center + offset;
+                DrawLineEx(stop - tangent, stop + tangent, 9, Ink);
+                DrawLineEx(stop - tangent * 0.85f, stop + tangent * 0.85f, 5, inside ? Paper : tint);
+            }
+        }
+        foreach (var center in centers)
+        {
+            var foot = center + Vector2.UnitY * (onSteel ? 3 : 33);
+            var half = Vector2.UnitX * (onSteel ? 39 : 26);
+            DrawLineEx(center, foot, 11, Ink);
+            DrawLineEx(center, foot, 5, tint);
+            DrawLineEx(foot - half, foot + half, 10, Ink);
+            DrawLineEx(foot - half * 0.9f, foot + half * 0.9f, 5, tint);
+        }
     }
 
     private void TrackCrossing(Vector2 from, Vector2 to, Color tint)

@@ -25,7 +25,7 @@
   "Guide": {
     "Aim": { "Name": "AUTO AIM", "Hint": "Hold fire to track a rival. Aim up or down to override. P1 can click to aim and fire." },
     "Wrap": { "Name": "CROSS THE EDGE", "Hint": "Run or shoot past a gold arrow to wrap around. Drop through a shaft to come out on top." },
-    "Return": { "Name": "RETURN A SHOT", "Hint": "Dash into a shot to return it. Gold chevrons: dash ready. Arrow: returned." },
+    "Return": { "Name": "RETURN A SHOT", "Hint": "Dash into a shot to return it. Chevrons: dash ready. Gold tab: returned." },
     "Dig": { "Name": "CUT A ROUTE", "Hint": "Shoot down through stripes. Blue steel holds. The arena rebuilds after each point." },
     "Score": { "Name": "TAKE THE POINT", "Hint": "x1: last life. Take it for +1. Hit x0 together? Roof replay. Tie again? Opposite edges." }
   },
