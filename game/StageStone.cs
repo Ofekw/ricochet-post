@@ -6,7 +6,7 @@ namespace RicochetPost;
 
 internal sealed partial class StageView
 {
-    private static Texture2D StoneRelief(Arena arena)
+    private Texture2D StoneRelief()
     {
         int w = ScreenSize.Width, h = ScreenSize.Height;
         var stencil = GenImageColor(w, h, Color.Blank);
@@ -61,6 +61,7 @@ internal sealed partial class StageView
                     else if (!Solid(x - 3, y) || !Solid(x + 3, y)) shade = Ink;
                     else shade = Stone(x, y);
                     ImageDrawPixel(ref paint, x, y, shade);
+                    hasStone[y / cell * TerrainGrid.Columns + x / cell] = true;
                     depth++;
                 }
             }

@@ -70,7 +70,7 @@ internal sealed partial class StageView : IDisposable
         var ground = Load(arena.Texture);
         SetTextureWrap(ground, TextureWrap.Repeat);
         foreach (var prop in arena.Scenery) Load(prop.File);
-        var relief = StoneRelief(arena);
+        var relief = StoneRelief();
         BeginTextureMode(map);
         ClearBackground(Color.Blank);
         BeginScissorMode(0, 0, ScreenSize.Width, ScreenSize.Height);
@@ -96,6 +96,7 @@ internal sealed partial class StageView : IDisposable
         BeginBlendMode(BlendMode.AlphaPremultiply);
         DrawTexture(relief, 0, 0, Color.White);
         EndBlendMode();
+        PaintChips();
         PaintTrim();
         PaintDistricts();
         EndTextureMode();
@@ -118,6 +119,7 @@ internal sealed partial class StageView : IDisposable
         DrawDistrict(clock);
         if (selecting)
         {
+            trackedGround = null;
             DrawTextureRec(map.Texture, Source(0, 0, ScreenSize.Width, ScreenSize.Height), Vector2.Zero, Color.White);
             return;
         }
@@ -150,6 +152,7 @@ internal sealed partial class StageView : IDisposable
                 }
             }
         }
+        DrawChips(clock);
         foreach (var passage in Passage.All)
         {
             int middle = passage.Offset + passage.Span / 2;
