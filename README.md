@@ -12,7 +12,7 @@ Use the arrow keys, WASD or a controller to move through the menus. Press **Ente
 
 **Arena** previews the layout, starting positions and enabled pickups. Type a seed from `0001` to `9999` to replay a generated layout, or `0000` for Arena 3. Press **R** or controller **Y** to roll a new map from the main menu, arena preview or CPU screen.
 
-**Settings** lets you change the points to win, starting lives, health, respawns, movement and dash timing. Switch between Mixed, Blaster only and Bouncer only, tune each shot's damage, speed and dig radius, or change when ammo and shields appear. Set a pickup's respawn to **Off** to remove it. In a single-weapon match, ammo is unlimited and ammo packs disappear.
+**Settings** lets you change the points to win, starting lives, health, respawns, movement and dash timing. Switch between Mixed, Blaster only and Bouncer only, tune Blaster and Bouncer damage, speed and dig radius, or change when pickups appear. **Runway drops** controls Fork and Relay. Set a pickup's respawn to **Off** to remove it. In a single-weapon match, ammo is unlimited and both weapon packs disappear.
 
 Use left and right to adjust a rule. Select it to reset just that value, or choose **Reset all rules**. Changes last until you quit. Editing rules while paused leaves the current match alone until you restart or start another one. **Sound** and **Fullscreen** change immediately: left turns them off, right turns them on.
 
@@ -29,6 +29,8 @@ One controller goes to P1 in solo or P2 in a two-player duel. Two controllers wo
 Follow the yellow arrows to run out one side or fall through the bottom and come back at the top. Players and shots keep their momentum. Fire down to cut through a striped runway. The riveted blue steel never breaks, so there's always somewhere to land. When the line under your tag turns gold, dash into an incoming shot to send it back.
 
 By default, each fighter starts with four health and one life. A Blaster hit costs one. Grab the upper ammo pack for six Bouncers that bank off terrain and hit for two, or drop down the middle for a 3.5-second shield. Leave the shield pickup before trying to collect it again.
+
+In Mixed, run left to the outer steel runway for **Fork**. Each of its four volleys fires three shots that can bank once. Picking up another weapon replaces the loaded one. The right runway holds **Relay**: for five seconds, the dash refills twice as fast. Return a shot while Relay is active and you can dash again as soon as that dash ends.
 
 Take your rival's last life to score. Terrain damage lasts between lives, then the arena rebuilds for the next point. A simultaneous last-life knockout scores nothing: replay on the roof, then on split steel ledges across the screen edge if you tie again. Players swap ends after each scored point, even across rematches.
 

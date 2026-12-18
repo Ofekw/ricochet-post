@@ -13,8 +13,10 @@ public sealed class GameSettings
     internal PickupRow PickupFor(PickupRow item)
     {
         if (item == Pickup.Shield) return Pickup.ShieldFor(this);
-        if (item != Pickup.Ammo) throw new InvalidOperationException($"No reward defined for {item.Id}.");
-        var ammo = Pickup.AmmoFor(this);
+        if (item == Pickup.Relay) return Pickup.RelayFor(this);
+        var ammo = item == Pickup.Ammo ? Pickup.AmmoFor(this)
+            : item == Pickup.Fork ? Pickup.ForkFor(this)
+            : throw new InvalidOperationException($"No reward defined for {item.Id}.");
         return this[Dial.Loadout] == (int)Loadout.Mixed ? ammo : ammo with { Respawn = 0 };
     }
 

@@ -22,12 +22,13 @@ public sealed class Shot
 
     internal static float StartOffset(WeaponRow weapon) => Motion.Arena.Radius - weapon.Radius;
 
-    internal Shot(Player owner, WeaponRow weapon)
+    internal Shot(Player owner, WeaponRow weapon, float angle = 0)
     {
         Owner = owner;
         Weapon = weapon;
-        Velocity = owner.Aim * weapon.Speed;
-        MoveTo(owner.Muzzle + owner.Aim * StartOffset(weapon));
+        var direction = angle == 0 ? owner.Aim : Vector2.Transform(owner.Aim, Matrix3x2.CreateRotation(angle));
+        Velocity = direction * weapon.Speed;
+        MoveTo(owner.Muzzle + direction * StartOffset(weapon));
     }
 
     internal void MoveTo(Vector2 next)
@@ -43,8 +44,9 @@ public sealed class Player(SeatRow seat)
     private MotionRow motion = Motion.Arena;
     private FighterRow[] fighters = Fighter.All;
     public DashRow DashRules { get; private set; } = Dash.Return;
-    public WeaponRow CurrentWeapon => Ammo > 0 || round.Arsenal == (int)Loadout.BouncerOnly
-        ? round.BonusWeapon : round.BaseWeapon;
+    private WeaponRow magazine;
+    public WeaponRow CurrentWeapon => Ammo > 0 ? magazine
+        : round.Arsenal == (int)Loadout.BouncerOnly ? round.BonusWeapon : round.BaseWeapon;
     public SeatRow Seat { get; } = seat;
     public FighterRow Character { get; private set; } = seat.First;
     public bool Ready { get; private set; }
@@ -58,11 +60,14 @@ public sealed class Player(SeatRow seat)
     public int Health { get; private set; } = Rules.Duel.Hearts;
     public int Lives { get; internal set; } = Rules.Duel.Lives;
     public int Score { get; internal set; }
-    public int Ammo { get; internal set; }
+    public int Ammo { get; private set; }
     public float Shield { get; private set; }
     public float ShieldDuration { get; private set; }
-    internal bool LeaveShield { get; set; }
-    internal bool CanClaimShield => !LeaveShield && Shield == 0;
+    public PickupRow? Power { get; private set; }
+    public float PowerTime { get; private set; }
+    public float PowerDuration => round.PowerTime;
+    private readonly HashSet<PickupRow> claimed = [];
+    internal bool CanClaimShield => Shield == 0 && !claimed.Contains(Pickup.Shield);
     public float HitTime { get; private set; }
     public float Flash { get; private set; }
     public float DashCooldown { get; private set; }
@@ -82,6 +87,48 @@ public sealed class Player(SeatRow seat)
     }
 
     internal void Protect(float duration) => ShieldDuration = Shield = duration;
+
+    private void Reload(WeaponRow weapon, int rounds)
+    {
+        Ammo = magazine == weapon ? Math.Max(Ammo, rounds) : rounds;
+        magazine = weapon;
+    }
+
+    internal float ClaimDistance(PickupRow item, Vector2 position)
+    {
+        float distance = Arena.Delta(position, Position).Length();
+        if (distance > round.PickupReach)
+        {
+            claimed.Remove(item);
+            return float.PositiveInfinity;
+        }
+        if (claimed.Contains(item) || item == Pickup.Shield && Shield > 0 || item == Power)
+            return float.PositiveInfinity;
+        return distance;
+    }
+
+    internal void Claim(PickupRow item)
+    {
+        if (item == Pickup.Ammo) Reload(round.BonusWeapon, round.Ammo);
+        else if (item == Pickup.Shield) Protect(round.ShieldTime);
+        else if (item == Pickup.Fork) Reload(Weapon.Fork, 4);
+        else if (item == Pickup.Relay)
+        {
+            Power = item;
+            PowerTime = PowerDuration;
+        }
+        else throw new InvalidOperationException($"No reward defined for {item.Id}.");
+        if (item != Pickup.Ammo) claimed.Add(item);
+    }
+
+    internal void ClearBonuses()
+    {
+        Ammo = 0;
+        Power = null;
+        PowerTime = 0;
+        Protect(0);
+        claimed.Clear();
+    }
 
     internal bool Choose(Controls input)
     {
@@ -108,9 +155,9 @@ public sealed class Player(SeatRow seat)
         Velocity = Vector2.Zero;
         Aim = position.X < round.Stage.CenterX ? Vector2.UnitX : -Vector2.UnitX;
         Health = round.Hearts;
+        ClearBonuses();
+        magazine = round.BonusWeapon;
         Ammo = round.Arsenal == (int)Loadout.Mixed ? ammo : 0;
-        Protect(0);
-        LeaveShield = false;
         Grounded = Gliding = AirJumped = false;
         grace = buffered = cooldown = HitTime = Flash = DashCooldown = 0;
     }
@@ -118,6 +165,7 @@ public sealed class Player(SeatRow seat)
     internal void Unlock()
     {
         Ready = false;
+        ClearBonuses();
         Score = 0;
         Previous = default;
     }
@@ -179,8 +227,15 @@ public sealed class Player(SeatRow seat)
         float change = (Grounded ? motion.Acceleration : motion.AirControl) * dt;
         var velocity = Velocity;
         bool wasDashing = Dashing;
-        DashCooldown = Math.Max(0, DashCooldown - dt);
-        if (wasDashing && !Dashing) velocity.X = Math.Clamp(velocity.X, -motion.Run, motion.Run);
+        PowerTime = Math.Max(0, PowerTime - dt);
+        if (PowerTime == 0) Power = null;
+        bool relay = Power == Pickup.Relay;
+        DashCooldown = Math.Max(0, DashCooldown - (relay && !wasDashing ? 2 * dt : dt));
+        if (wasDashing && !Dashing)
+        {
+            velocity.X = Math.Clamp(velocity.X, -motion.Run, motion.Run);
+            if (parried && relay) DashCooldown = 0;
+        }
         bool startDash = input.Dash && !Previous.Dash && DashCooldown == 0;
         if (startDash)
         {
@@ -379,8 +434,8 @@ public sealed class Duel(Arena arena)
     private void Knockout()
     {
         shots.Clear();
-        if (One.Health == 0) One.Lives--;
-        if (Two.Health == 0) Two.Lives--;
+        if (One.Health == 0) { One.Lives--; One.ClearBonuses(); }
+        if (Two.Health == 0) { Two.Lives--; Two.ClearBonuses(); }
         if (One.Lives > 0 && Two.Lives > 0)
         {
             Finisher = null;
@@ -431,28 +486,15 @@ public sealed class Duel(Arena arena)
         float rate = packs[item].Respawn;
         if (rate == 0) return;
         var pos = arena.Bonus(item);
-        float Distance(Player player)
-        {
-            float d = Arena.Delta(pos, player.Position).Length();
-            if (item != Pickup.Shield) return d;
-            // A fast respawn must not let the last collector stay invulnerable by standing still.
-            if (d > Round.PickupReach) player.LeaveShield = false;
-            return player.CanClaimShield ? d : float.PositiveInfinity;
-        }
-        float one = Distance(One), two = Distance(Two);
+        float one = One.ClaimDistance(item, pos), two = Two.ClaimDistance(item, pos);
         if (waiting[item] > 0)
         {
             waiting[item] -= Step;
             return;
         }
-        if (Math.Min(one, two) > Round.PickupReach || one == two) return;
+        if (one == two) return;
         var player = one < two ? One : Two;
-        if (item == Pickup.Ammo) player.Ammo = Math.Max(player.Ammo, Round.Ammo);
-        else
-        {
-            player.Protect(Round.ShieldTime);
-            player.LeaveShield = true;
-        }
+        player.Claim(item);
         waiting[item] = rate;
         Impact?.Invoke(pos, player.Seat, ImpactKind.Collect);
         PlayCue?.Invoke(Cue.Collect);
@@ -461,6 +503,11 @@ public sealed class Duel(Arena arena)
     private void Launch(Shot? shot)
     {
         if (shot == null) return;
+        if (shot.Weapon == Weapon.Fork)
+        {
+            shots.Add(new(shot.Owner, shot.Weapon, -0.22f));
+            shots.Add(new(shot.Owner, shot.Weapon, 0.22f));
+        }
         shots.Add(shot);
         PlaySample?.Invoke(shot.Weapon.Sound);
     }

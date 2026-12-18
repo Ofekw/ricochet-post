@@ -55,7 +55,7 @@ internal sealed record PlaytestReplay(ReplayStep[] Steps, int Skip = 0, int Ever
             if (i == 0 && step.Key is { } key)
             {
                 if (key == MenuKey.Accept && menu.Items.Count > 0 &&
-                    (menu.Selected.Name == Choice.Roll.Name || menu.Selected.Name == Choice.Shuffle.Name))
+                    (menu.Selected.Choice == Choice.Roll || menu.Selected.Choice == Choice.Shuffle))
                     throw new InvalidDataException($"Random map at tick {tick}. Enter map digits instead.");
                 menu.Navigate(key, step.P1, step.P2);
             }
@@ -75,7 +75,7 @@ internal sealed record PlaytestReplay(ReplayStep[] Steps, int Skip = 0, int Ever
             {
                 tick, file, page = menu.Page.ToString(), phase = game.Phase.ToString(), map = menu.MapName,
                 selected = menu.Items.Count == 0 ? null : menu.Selected.Name,
-                p1 = State(game.One), p2 = State(game.Two)
+                p1 = State(game.One), p2 = State(game.Two), shots = game.Shots.Count
             });
         }
         var index = new { Motion.Arena.TickHz, Skip, Every, frames, impacts };
@@ -84,6 +84,8 @@ internal sealed record PlaytestReplay(ReplayStep[] Steps, int Skip = 0, int Ever
 
     private static object State(Player player) => new
     {
-        player.Position.X, player.Position.Y, player.Health, player.Score, player.Ammo, player.Shield, player.Dashing
+        player.Position.X, player.Position.Y, player.Health, player.Score,
+        weapon = player.CurrentWeapon.Id, player.Ammo, player.Shield, power = player.Power?.Id,
+        player.PowerTime, player.Dashing, player.DashCooldown
     };
 }

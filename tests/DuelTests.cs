@@ -502,4 +502,42 @@ public class DuelTests
         Assert.True(ball.Bounces > 0 && ball.Velocity.Y < 0);
         Assert.Equal(Rules.Duel.Ammo - 1, game.One.Ammo);
     }
+
+    [Fact]
+    public void WestRunwayPackFiresAThreeWayVolleyForOneRound()
+    {
+        var game = Start();
+        for (int i = 0; i < 125; i++) game.Tick(new(Move: -1), default);
+        int rounds = game.One.Ammo;
+        game.Tick(new(Fire: true), default);
+        Assert.Equal(3, game.Shots.Count);
+        Assert.Equal(rounds - 1, game.One.Ammo);
+        Assert.Contains(game.Shots, shot => shot.Velocity.Y > 100);
+        Assert.Contains(game.Shots, shot => shot.Velocity.Y < -100);
+        Assert.All(game.Shots, shot => Assert.True(shot.Velocity.X < 0));
+        for (int i = 0; i < 2 * Motion.Arena.TickHz && game.One.Ammo > 0; i++)
+            game.Tick(new(Aim: -Vector2.UnitY, Fire: true), default);
+        Assert.Equal(Weapon.Blaster, game.One.CurrentWeapon);
+    }
+
+    [Fact]
+    public void EastRunwayRelayShortensRecoveryButNotTheReturnWindow()
+    {
+        var game = Start();
+        for (int i = 0; i < 101; i++) game.Tick(default, new(Move: 1));
+        var dash = new Controls(Dash: true);
+        game.Tick(dash, dash);
+        for (int i = 0; i < 72; i++)
+        {
+            Assert.Equal(game.One.Dashing, game.Two.Dashing);
+            game.Tick(default, default);
+        }
+        game.Tick(dash, dash);
+        Assert.False(game.One.Dashing);
+        Assert.True(game.Two.Dashing);
+        for (int i = 0; i < 6 * Motion.Arena.TickHz; i++) game.Tick(default, default);
+        game.Tick(dash, dash);
+        for (int i = 0; i < 72; i++) game.Tick(default, default);
+        Assert.Equal(game.One.DashCooldown, game.Two.DashCooldown);
+    }
 }

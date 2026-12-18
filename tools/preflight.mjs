@@ -20,7 +20,7 @@ const schema = {
   Cpu: { Name: 'text', Hint: 'text', Opening: 'amount', Think: 'positive', Burst: 'positive', Rest: 'amount', Spread: 'unit', Lead: 'unit', Dodge: 'unit', Jump: 'unit', Collect: 'amount' },
   Weapon: { Name: 'text', Sprite: 'Art', Sound: 'Sample', Damage: 'count', Speed: 'positive', Radius: 'positive', Gravity: 'amount', Cooldown: 'positive', Lifetime: 'positive', Bounces: 'index', Restitution: 'unit', Crater: 'amount' },
   Pickup: { Name: 'text', Icon: 'Art', SpawnKind: 'index', Delay: 'amount', Respawn: 'amount', Size: 'positive' },
-  Rules: { Stage: 'Stage', Target: 'count', Lives: 'count', Hearts: 'count', Respawn: 'positive', Protection: 'amount', Countdown: 'positive', Restart: 'positive', Break: 'positive', HitGrace: 'positive', Kick: 'amount', BaseWeapon: 'Weapon', BonusWeapon: 'Weapon', Arsenal: 'index', StartingAmmo: 'index', Ammo: 'count', TradeAmmo: 'count', ShieldTime: 'positive', PickupReach: 'positive' },
+  Rules: { Stage: 'Stage', Target: 'count', Lives: 'count', Hearts: 'count', Respawn: 'positive', Protection: 'amount', Countdown: 'positive', Restart: 'positive', Break: 'positive', HitGrace: 'positive', Kick: 'amount', BaseWeapon: 'Weapon', BonusWeapon: 'Weapon', Arsenal: 'index', StartingAmmo: 'index', Ammo: 'count', TradeAmmo: 'count', ShieldTime: 'positive', PowerTime: 'positive', PickupReach: 'positive' },
   Category: { Name: 'text', Hint: 'text' },
   Choice: { Name: 'text', Hint: 'text' },
   Guide: { Name: 'text', Hint: 'text' },

@@ -113,6 +113,12 @@ public sealed class Arena
 
     public Vector2 Bonus(PickupRow pickup)
     {
+        if (pickup == Pickup.Fork || pickup == Pickup.Relay)
+        {
+            var ledge = pickup == Pickup.Fork ? Landing.WestEnd : Landing.EastEnd;
+            float x = ledge.X + ledge.Width * (ledge == Landing.WestEnd ? 2 : 1) / 3f;
+            return Origin + new Vector2(x, ledge.Y - 32);
+        }
         var point = FindSpawn(pickup.SpawnKind, 0);
         if (Seed == 0) return point;
         return new(Rules.Duel.Stage.CenterX, pickup == Pickup.Ammo ? Origin.Y + Ground.BonusPlatform - 32 : point.Y);

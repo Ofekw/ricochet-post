@@ -1,10 +1,11 @@
 {
   "Category": {
     "Match": { "Name": "Match rules", "Hint": "Set the length of a duel and how many lives a point costs." },
-    "Arsenal": { "Name": "Loadout", "Hint": "Mix the two weapons or make either one the only shot in the match." },
+    "Arsenal": { "Name": "Loadout", "Hint": "Mix weapons from around the arena or lock both players to one gun." },
     "Blaster": { "Name": "Blaster", "Hint": "Tune the fast, straight shot and the tunnels it can carve." },
     "Bouncer": { "Name": "Bouncer", "Hint": "Change the arc and how much speed each bank keeps." },
     "Pickups": { "Name": "Pickups", "Hint": "Set the first appearance and return rate of each pickup separately." },
+    "Runway": { "Name": "Runway drops", "Hint": "Run out toward the screen edges for new weapons and power-ups." },
     "Motion": { "Name": "Movement", "Hint": "Change how high, fast or floaty both fighters feel." },
     "Timing": { "Name": "Dash & jumps", "Hint": "Adjust the dash return window and how forgiving jump timing is." }
   },
@@ -18,7 +19,7 @@
     "Restart": { "Group": "Match", "Label": "Next point count", "Initial": "Rules.Duel.Restart", "Min": 0.33, "Max": 2.73, "Step": 0.15, "Unit": "s", "Hint": "Countdown after players change ends or replay a trade." },
     "Break": { "Group": "Match", "Label": "Point banner", "Initial": "Rules.Duel.Break", "Min": 0.35, "Max": 3.05, "Step": 0.15, "Unit": "s", "Hint": "Time to see who scored and how the last shot landed." },
 
-    "Loadout": { "Group": "Arsenal", "Label": "Weapon types", "Initial": "Rules.Duel.Arsenal", "Min": 0, "Max": 2, "Step": 1, "Unit": "loadout", "Hint": "Mixed gives you a Blaster plus limited Bouncers. Single weapons have unlimited shots and no ammo pickup." },
+    "Loadout": { "Group": "Arsenal", "Label": "Weapon types", "Initial": "Rules.Duel.Arsenal", "Min": 0, "Max": 2, "Step": 1, "Unit": "loadout", "Hint": "Mixed adds limited weapon packs to your Blaster. Single weapons have unlimited shots and no ammo pickups." },
     "StartingAmmo": { "Group": "Arsenal", "Label": "Starting Bouncers", "Initial": "Rules.Duel.StartingAmmo", "Min": 0, "Max": 12, "Step": 1, "Unit": "number", "Hint": "In Mixed, spend these shots first on each life, then switch to the Blaster." },
     "TradeAmmo": { "Group": "Arsenal", "Label": "Roof Bouncers", "Initial": "Rules.Duel.TradeAmmo", "Min": 1, "Max": 12, "Step": 1, "Unit": "number", "Hint": "In Mixed, start with this many bank shots when replaying a draw on the roof." },
     "HitGrace": { "Group": "Arsenal", "Label": "Hit protection", "Initial": "Rules.Duel.HitGrace", "Min": 0.07, "Max": 0.57, "Step": 0.05, "Unit": "s", "Hint": "After a hit, shots cannot hurt you again for this long." },
@@ -49,6 +50,12 @@
     "ShieldDelay": { "Group": "Pickups", "Label": "First shield spawn", "Initial": "Pickup.Shield.Delay", "Min": 0, "Max": 20, "Step": 1, "Unit": "s", "Hint": "Wait this long before the first shield appears each point." },
     "ShieldTime": { "Group": "Pickups", "Label": "Shield duration", "Initial": "Rules.Duel.ShieldTime", "Min": 0.5, "Max": 10, "Step": 0.5, "Unit": "s", "Hint": "Protection time after grabbing the shield." },
     "Reach": { "Group": "Pickups", "Label": "Pickup reach", "Initial": "Rules.Duel.PickupReach", "Min": 26, "Max": 76, "Step": 5, "Unit": "px", "Hint": "How close to a pickup you need to be. The closer player takes it." },
+
+    "CrateRate": { "Group": "Runway", "Label": "Weapon respawn", "Initial": "Pickup.Fork.Respawn", "Min": 0, "Max": 30, "Step": 1, "Unit": "rate", "Hint": "The left steel runway holds a limited weapon in Mixed. Fire the Fork low to bank the lower tine." },
+    "CrateDelay": { "Group": "Runway", "Label": "First weapon", "Initial": "Pickup.Fork.Delay", "Min": 0, "Max": 20, "Step": 1, "Unit": "s", "Hint": "Time before the first left runway weapon appears." },
+    "PowerRate": { "Group": "Runway", "Label": "Power-up respawn", "Initial": "Pickup.Relay.Respawn", "Min": 0, "Max": 30, "Step": 1, "Unit": "rate", "Hint": "The right runway holds Relay. Dash recovery is twice as fast and a clean return refunds your dash." },
+    "PowerDelay": { "Group": "Runway", "Label": "First power-up", "Initial": "Pickup.Relay.Delay", "Min": 0, "Max": 20, "Step": 1, "Unit": "s", "Hint": "Time before the first right runway power-up appears." },
+    "PowerTime": { "Group": "Runway", "Label": "Power-up duration", "Initial": "Rules.Duel.PowerTime", "Min": 1, "Max": 12, "Step": 0.5, "Unit": "s", "Hint": "How long a power-up lasts. Leave the runway drop before claiming it again." },
 
     "Run": { "Group": "Motion", "Label": "Run speed", "Initial": "Motion.Arena.Run", "Min": 285, "Max": 735, "Step": 25, "Unit": "px/s", "Hint": "Top running speed on land and in the air." },
     "Jump": { "Group": "Motion", "Label": "Jump power", "Initial": "Motion.Arena.Jump", "Min": 720, "Max": 1440, "Step": 60, "Unit": "px/s", "Hint": "The upward push on takeoff. Higher jumps reach upper routes earlier." },
