@@ -20,7 +20,7 @@
     "Restart": { "Group": "Match", "Label": "Next point count", "Initial": "Rules.Duel.Restart", "Min": 0.33, "Max": 2.73, "Step": 0.15, "Unit": "s", "Hint": "Countdown after players change ends or replay a trade." },
     "Break": { "Group": "Match", "Label": "Point banner", "Initial": "Rules.Duel.Break", "Min": 0.35, "Max": 3.05, "Step": 0.15, "Unit": "s", "Hint": "Time to see who scored and how the last shot landed." },
 
-    "Loadout": { "Group": "Arsenal", "Label": "Weapon types", "Initial": "Rules.Duel.Arsenal", "Min": 0, "Max": 9, "Step": 1, "Unit": "loadout", "Hint": "Mixed adds limited weapon packs to your Blaster. Single weapons have unlimited shots and no ammo pickups." },
+    "Loadout": { "Group": "Arsenal", "Label": "Weapon types", "Initial": "Rules.Duel.Arsenal", "Min": 0, "Max": 10, "Step": 1, "Unit": "loadout", "Hint": "Mixed adds limited weapon packs to your Blaster. Single weapons have unlimited shots and no ammo pickups." },
     "StartingAmmo": { "Group": "Arsenal", "Label": "Starting Bouncers", "Initial": "Rules.Duel.StartingAmmo", "Min": 0, "Max": 12, "Step": 1, "Unit": "number", "Hint": "In Mixed, spend these shots first on each life, then switch to the Blaster." },
     "TradeAmmo": { "Group": "Arsenal", "Label": "Roof Bouncers", "Initial": "Rules.Duel.TradeAmmo", "Min": 1, "Max": 12, "Step": 1, "Unit": "number", "Hint": "In Mixed, start with this many bank shots when replaying a draw on the roof." },
     "HitGrace": { "Group": "Arsenal", "Label": "Hit protection", "Initial": "Rules.Duel.HitGrace", "Min": 0.07, "Max": 0.57, "Step": 0.05, "Unit": "s", "Hint": "After a hit, shots cannot hurt you again for this long." },
@@ -59,7 +59,7 @@
     "PowerDelay": { "Group": "Runway", "Label": "First power-up", "Initial": "Station.Power.Delay", "Min": 0, "Max": 20, "Step": 1, "Unit": "s", "Hint": "Time before the first right runway power-up appears." },
     "PowerTime": { "Group": "Runway", "Label": "Power-up duration", "Initial": "Rules.Duel.PowerTime", "Min": 1, "Max": 12, "Step": 0.5, "Unit": "s", "Hint": "How long a power-up lasts. Leave the runway drop before claiming it again." },
 
-    "Rack": { "Group": "Shafts", "Label": "Upper left weapon", "Initial": "Station.Rack.Choice", "Min": 0, "Max": 1, "Step": 1, "Unit": "rack", "Hint": "The left shaft leads to specialist weapons. Choose one for practice or cycle through them." },
+    "Rack": { "Group": "Shafts", "Label": "Upper left weapon", "Initial": "Station.Rack.Choice", "Min": 0, "Max": 2, "Step": 1, "Unit": "rack", "Hint": "Dash through a planted Fuse to kick it back. Release fire mid-flight to split a Cluster." },
     "RackRate": { "Group": "Shafts", "Label": "Rack respawn", "Initial": "Station.Rack.Respawn", "Min": 0, "Max": 30, "Step": 1, "Unit": "rate", "Hint": "Time until the next specialist weapon appears. Off removes it. Mixed only." },
     "RackDelay": { "Group": "Shafts", "Label": "First rack", "Initial": "Station.Rack.Delay", "Min": 0, "Max": 20, "Step": 1, "Unit": "s", "Hint": "Delay the opening pack to make both players fight for the upper landing." },
 

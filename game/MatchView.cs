@@ -384,6 +384,11 @@ internal sealed partial class MatchView : IDisposable
         float kick = player.Dashing ? 0 : player.Flash / Size.Flash;
         var recoil = player.Aim * (4 * kick * kick);
         stage.Sprite(frame, pos - Vector2.UnitY * lift - recoil, Size.SpriteScale, player.Aim.X < 0, rim: tint, flash: flash);
+        if (player.Chill > 0)
+        {
+            for (int d = -1; d <= 1; d += 2)
+                Crystal(pos + new Vector2(21 * d, 13 - 18 * flash), new(6 * d, -15), new(9, 4 * d), tint, Paper);
+        }
         if (!player.Dashing) Muzzle(pos + (player.Muzzle - player.Position), player.Aim, tint, kick);
     }
 

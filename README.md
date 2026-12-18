@@ -47,7 +47,11 @@ In Mixed, the left steel runway offers a limited weapon. The map seed sets the f
 | `0004` | Spray | Tap for a straight shot or hold to fan three shots, then pause between bursts. |
 | `0005` | Drill | Fire down to cut through successive layers. Follow the shot through the shaft to the steel catch. |
 
-In Mixed, dig through the left deck and drop out the bottom to reach the upper-left rack. **Fuse** gives you three charges. A charge plants on contact and the ring counts down for 0.45 seconds. Dash into an enemy charge before the ring runs out to kick it back and restart the timer on its next landing. A blast costs two hearts. Steel blocks it.
+In Mixed, dig through the left deck and drop out the bottom to reach the upper-left rack. It starts with **Fuse** on even seeds or **Cluster** on odd seeds. Each pack gives three shots. Use **Upper left weapon** to keep getting the same pack.
+
+A Fuse charge plants on contact and the ring counts down for 0.45 seconds. Dash into an enemy charge before the ring runs out to kick it back and restart the timer on its next landing. A blast costs two hearts. Steel blocks it.
+
+Hold fire to lob a Cluster and release to split it into five shards. If you dash into the lob, keep fire held to take over the split. Let go to send the shards back. A lob that hits terrain splits on impact.
 
 The right runway holds **Relay**: for five seconds, the dash refills twice as fast. Return a shot while Relay is active and you can dash again as soon as that dash ends.
 

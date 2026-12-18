@@ -103,8 +103,9 @@ internal sealed partial class MatchView
             var at = World(shot.Position);
             var tint = GetColor(shot.Owner.Seat.Tint);
             bool known = previousFlights.TryGetValue(shot, out var last);
-            var from = known ? last.At : World(shot.Owner.Muzzle);
-            if (shot.Wrapped) TrackCrossing(from, at, shot.Returned ? Gold : tint);
+            // Fragments inherit the shell's wrap history, but start at the split, not the muzzle.
+            if (shot.Wrapped && (known || !shot.Fragment))
+                TrackCrossing(known ? last.At : World(shot.Owner.Muzzle), at, shot.Returned ? Gold : tint);
             if (shot.Armed)
             {
                 flights[shot] = new(at, at, shot.Owner, shot.Bounces, 0);
@@ -115,11 +116,12 @@ internal sealed partial class MatchView
             bool turn = known ? last.Owner != shot.Owner || last.Banks != shot.Bounces
                 : shot.Returned || shot.Bounces > 0;
             float turned = turn ? shot.Age : last.Turned;
-            float length = Math.Min(shot.Velocity.Length() * Math.Min(0.084f, shot.Age - turned), 90);
+            float scale = shot.Fragment ? 0.4f : shot.Weapon.Id is nameof(Weapon.Fork) or nameof(Weapon.Spray) ? 0.6f : 1;
+            float length = Math.Min(shot.Velocity.Length() * Math.Min(0.084f * scale, shot.Age - turned), 90 * scale);
             var axis = length > 0 ? Vector2.Normalize(shot.Velocity) : Vector2.Zero;
             flights[shot] = new(at, at - axis * length, shot.Owner, shot.Bounces, turned);
             if (length <= 10) continue;
-            var side = new Vector2(-axis.Y, axis.X);
+            var side = new Vector2(-axis.Y, axis.X) * scale;
             foreach (var p in Copies(at, length + 12, copies))
             {
                 var tail = p - axis * length;
@@ -144,14 +146,27 @@ internal sealed partial class MatchView
         {
             float t = ((travel.X > 0 ? Size.Width : 0) - from.X) / travel.X;
             float y = (from.Y + t * travel.Y + Size.Height) % Size.Height;
-            crossings.Add((new(0, y), Vector2.UnitX, tint, clock));
+            MarkCrossing(new(0, y), Vector2.UnitX, tint);
         }
         if (distance.Y > Size.Height / 2 && travel.Y != 0)
         {
             float t = ((travel.Y > 0 ? Size.Height : 0) - from.Y) / travel.Y;
             float x = (from.X + t * travel.X + Size.Width) % Size.Width;
-            crossings.Add((new(x, 0), Vector2.UnitY, tint, clock));
+            MarkCrossing(new(x, 0), Vector2.UnitY, tint);
         }
+    }
+
+    private void MarkCrossing(Vector2 at, Vector2 axis, Color tint)
+    {
+        // A tight fan reads as one passage; three pairs of overlapping cuts hide the heads.
+        for (int i = crossings.Count - 1; i >= 0; i--)
+        {
+            var prior = crossings[i];
+            if (clock - prior.Born > 0.05f) break;
+            if (prior.Axis == axis && prior.Tint.Equals(tint) && Vector2.DistanceSquared(prior.At, at) < 56 * 56)
+                return;
+        }
+        crossings.Add((at, axis, tint, clock));
     }
 
     private void DrawCrossings()
@@ -190,19 +205,101 @@ internal sealed partial class MatchView
             var shot = game.Shots[i];
             var tint = GetColor(shot.Owner.Seat.Tint);
             var axis = shot.Velocity.LengthSquared() > 0 ? Vector2.Normalize(shot.Velocity) : shot.Owner.Aim;
-            float size = 1 + (shot.Weapon.Radius - 5) * 0.045f;
             foreach (var at in Copies(World(shot.Position), 40, copies))
-            {
-                if (shot.Armed)
-                    Planted(at, tint, shot.Age);
-                else if (shot.Weapon.Id == Weapon.Fuse.Id)
-                    Charge(at, tint, shot.Returned ? Gold : Paper);
-                else if (shot.Weapon.Id == Weapon.Bouncer.Id)
-                    BankBall(at, shot.Weapon.Radius + 8, shot.Age * 10, tint, shot.Returned);
-                else
-                    AirMail(at, axis * size, tint, shot.Returned);
-            }
+                ShotHead(shot, at, axis, tint);
         }
+    }
+
+    private static void ShotHead(Shot shot, Vector2 at, Vector2 axis, Color tint)
+    {
+        var side = new Vector2(-axis.Y, axis.X);
+        var light = shot.Returned ? Gold : Paper;
+        switch (shot.Weapon.Id)
+        {
+            case nameof(Weapon.Bouncer):
+                BankBall(at, shot.Weapon.Radius + 8, shot.Age * 10, tint, shot.Returned);
+                break;
+            case nameof(Weapon.Fork):
+                DrawTriangle(at + axis * 17, at - axis * 13 - side * 12, at - axis * 13 + side * 12, Ink);
+                DrawTriangle(at + axis * 10, at - axis * 9 - side * 7, at - axis * 9 + side * 7, tint);
+                DrawLineEx(at - axis * 9, at + axis * 4, 4, light);
+                break;
+            case nameof(Weapon.Rime):
+                Crystal(at, axis * 24, side * 12, tint, light);
+                Crystal(at, side * 21, -axis * 10, tint, light);
+                break;
+            case nameof(Weapon.Hound):
+                DrawTriangle(at + axis * 25, at - axis * 22 - side * 19, at - axis * 22 + side * 19, Ink);
+                DrawTriangle(at + axis * 18, at - axis * 18 - side * 13, at - axis * 18 + side * 13, tint);
+                DrawCircleV(at - axis * 2, 13, Ink);
+                DrawCircleV(at - axis * 2, 10, light);
+                DrawCircleV(at + axis * 2, 5, Ink);
+                break;
+            case nameof(Weapon.Furnace):
+                Jet(at, axis, side, shot.Age, tint, light);
+                break;
+            case nameof(Weapon.Spray):
+                DrawLineEx(at - axis * 12, at + axis * 4, 18, Ink);
+                DrawCircleV(at + axis * 4, 9, Ink);
+                DrawLineEx(at - axis * 9, at + axis * 4, 12, tint);
+                DrawCircleV(at + axis * 4, 6, light);
+                break;
+            case nameof(Weapon.Drill):
+                DrawTriangle(at + axis * 26, at - axis * 20 - side * 18, at - axis * 20 + side * 18, Ink);
+                DrawTriangle(at + axis * 18, at - axis * 16 - side * 13, at - axis * 16 + side * 13, tint);
+                for (int i = 0; i < 3; i++)
+                {
+                    float u = (i + shot.Age * 12 % 1) / 3;
+                    var center = at + axis * (u * 30 - 16);
+                    var thread = side * (13 - 11 * u) + axis * 4;
+                    DrawLineEx(center - thread, center + thread, 7, Ink);
+                    DrawLineEx(center - thread, center + thread, 3, light);
+                }
+                break;
+            case nameof(Weapon.Fuse):
+                if (shot.Armed) Planted(at, tint, shot.Age);
+                else Charge(at, tint, light);
+                break;
+            case nameof(Weapon.Cluster) when shot.Fragment:
+                Crystal(at, axis * 13, side * 8, tint, light);
+                break;
+            case nameof(Weapon.Cluster):
+                for (int i = -1; i <= 1; i++)
+                {
+                    var pellet = at + side * (9 * i) + axis * (i == 0 ? 9 : -7);
+                    DrawCircleV(pellet, 12, Ink);
+                    DrawCircleV(pellet, 8, i == 0 ? light : tint);
+                }
+                break;
+            default:
+                AirMail(at, axis * (1 + (shot.Weapon.Radius - 5) * 0.045f), tint, shot.Returned);
+                break;
+        }
+    }
+
+    private static void Crystal(Vector2 at, Vector2 point, Vector2 facet, Color tint, Color light)
+    {
+        DrawTriangle(at + point, at - facet, at - point, Ink);
+        DrawTriangle(at + point, at - point, at + facet, Ink);
+        point *= 0.72f;
+        facet *= 0.72f;
+        DrawTriangle(at + point, at - facet, at - point, light);
+        DrawTriangle(at + point, at - point, at + facet, tint);
+    }
+
+    private static void Jet(Vector2 at, Vector2 axis, Vector2 side, float age, Color tint, Color light)
+    {
+        float curl = 5 * MathF.Sin(46 * age);
+        DrawCircleV(at, 18, Ink);
+        for (int d = -1; d <= 1; d += 2)
+        {
+            var tip = at - axis * (30 + curl * d) + side * (d * 10);
+            DrawTriangle(tip, at + side * 18, at - side * 18, Ink);
+            DrawTriangle(tip + axis * 7, at + side * 14, at - side * 14, tint);
+        }
+        DrawCircleV(at, 14, tint);
+        DrawTriangle(at - axis * 23, at + side * 9, at - side * 9, light);
+        DrawCircleV(at, 9, light);
     }
 
     private static void Charge(Vector2 at, Color tint, Color light)

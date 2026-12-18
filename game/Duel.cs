@@ -21,6 +21,7 @@ public sealed class Shot
     public float Age { get; internal set; }
     public const float FuseDelay = 0.45f;
     public bool Armed { get; internal set; }
+    public bool Fragment { get; }
     internal int Digs { get; set; }
 
     internal static float StartOffset(WeaponRow weapon) => Motion.Arena.Radius - weapon.Radius;
@@ -32,6 +33,17 @@ public sealed class Shot
         var direction = angle == 0 ? owner.Aim : Vector2.Transform(owner.Aim, Matrix3x2.CreateRotation(angle));
         Velocity = direction * weapon.Speed;
         MoveTo(owner.Muzzle + direction * StartOffset(weapon));
+    }
+
+    internal Shot(Shot shell, Vector2 direction)
+    {
+        Owner = shell.Owner;
+        Weapon = shell.Weapon with { Damage = 1, Radius = 4, Speed = 860, Lifetime = 0.5f, Crater = 16 };
+        Fragment = true;
+        Returned = shell.Returned;
+        Wrapped = shell.Wrapped;
+        Position = shell.Position;
+        Velocity = direction * Weapon.Speed;
     }
 
     internal void MoveTo(Vector2 next)
@@ -451,7 +463,10 @@ public sealed class Duel(Arena arena)
             Launch(One.Fire(first, Two, arena));
             Launch(Two.Fire(second, One, arena));
             for (int i = shots.Count - 1; i >= 0; i--)
-                if (!Advance(shots[i])) shots.RemoveAt(i);
+            {
+                var shot = shots[i];
+                if (!Advance(shot, shot.Owner == One ? first.Fire : second.Fire)) shots.RemoveAt(i);
+            }
             // Both players' shots resolve before scoring, so a trade replays the point.
             if (One.Health == 0 || Two.Health == 0)
                 Knockout();
@@ -587,7 +602,19 @@ public sealed class Duel(Arena arena)
         Impact?.Invoke(shot.Position, target.Seat, ImpactKind.Hit);
     }
 
-    private bool Advance(Shot shot)
+    private void Split(Shot shell, Vector2 direction, float spread)
+    {
+        // Appending during the reverse traversal gives all shards their first move together next tick.
+        float angle = MathF.Atan2(direction.Y, direction.X);
+        for (int i = -2; i <= 2; i++)
+        {
+            var (y, x) = MathF.SinCos(angle + i * spread);
+            shots.Add(new(shell, new Vector2(x, y)));
+        }
+        PlaySample?.Invoke(Weapon.Blaster.Sound);
+    }
+
+    private bool Advance(Shot shot, bool holdingFire)
     {
         var weapon = shot.Weapon;
         var target = shot.Owner == One ? Two : One;
@@ -602,6 +629,12 @@ public sealed class Duel(Arena arena)
             PlayCue?.Invoke(Cue.Chip);
             if (gap.Length() <= weapon.Crater + Motion.Arena.Radius && !arena.Ground.CrossesSteel(shot.Position, gap, 0))
                 Strike(shot, target);
+            return false;
+        }
+        bool cluster = weapon == Weapon.Cluster && !shot.Fragment;
+        if (cluster && (shot.Age >= weapon.Lifetime || !holdingFire && shot.Age >= 0.18f))
+        {
+            Split(shot, shot.Velocity, 0.34f);
             return false;
         }
         if (shot.Age >= weapon.Lifetime) return false;
@@ -624,6 +657,12 @@ public sealed class Duel(Arena arena)
                 bool bank = shot.Bounces < weapon.Bounces && Vector2.Dot(shot.Velocity, hit.Normal) < 0;
                 Impact?.Invoke(Arena.Wrap(surface), shot.Owner.Seat, bank ? ImpactKind.Bank : ImpactKind.Chip);
                 PlayCue?.Invoke(Cue.Chip);
+                if (cluster)
+                {
+                    shot.MoveTo(shot.Position + hit.Normal * hit.Depth);
+                    Split(shot, hit.Normal, 0.62f);
+                    return false;
+                }
                 // Only follow the hole if the dig actually cleared it. Steel and intact cover stop the drill.
                 if (weapon == Weapon.Drill && shot.Digs++ < 3 && !arena.Contact(shot.Position, weapon.Radius, true, out _))
                     continue;

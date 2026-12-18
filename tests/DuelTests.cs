@@ -109,6 +109,27 @@ public class DuelTests
     }
 
     [Fact]
+    public void ReturningAClusterTransfersControlOfTheSplitAcrossTheSeam()
+    {
+        var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.ClusterOnly });
+        for (int i = 0; i < 76; i++) game.Tick(new(Move: -1), new(Move: 1));
+        for (int i = 0; i < 30; i++) game.Tick(default, default);
+        var hold = new Controls(Fire: true);
+        game.Tick(hold, default);
+        var shell = Assert.Single(game.Shots);
+        for (int i = 0; i < 100 && Arena.Delta(shell.Position, game.Two.Position).Length() > 105; i++)
+            game.Tick(hold, default);
+        game.Tick(hold, new(Move: 1, Dash: true, Fire: true));
+        for (int i = 0; i < 10 && !shell.Returned; i++) game.Tick(hold, hold);
+        game.Tick(default, hold);
+        Assert.Same(shell, Assert.Single(game.Shots));
+        Assert.True(shell.Returned && shell.Wrapped);
+        game.Tick(default, default);
+        Assert.Equal(5, game.Shots.Count);
+        Assert.All(game.Shots, shard => Assert.True(shard.Fragment && shard.Returned && shard.Wrapped && shard.Owner == game.Two));
+    }
+
+    [Fact]
     public void AutoAimAccountsForBouncerDropOnBothOpeningLanes()
     {
         foreach (int seed in new[] { 0, 913 })
@@ -693,5 +714,29 @@ public class DuelTests
         Assert.Empty(game.Shots);
         Assert.Equal(game.Round.Hearts - 2, (kick ? game.One : game.Two).Health);
         Assert.Equal(game.Round.Hearts, (kick ? game.Two : game.One).Health);
+    }
+
+    [Fact]
+    public void ReleasingTheLobSplitsItOnceFromItsCurrentPosition()
+    {
+        var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.ClusterOnly });
+        for (int i = 0; i < 45; i++) game.Tick(new(Fire: true), default);
+        var lob = Assert.Single(game.Shots);
+        var at = lob.Position;
+        game.Tick(default, default);
+        Assert.Equal(5, game.Shots.Count);
+        Assert.All(game.Shots, shot =>
+        {
+            Assert.Same(game.One, shot.Owner);
+            Assert.InRange(Vector2.Distance(at, shot.Position), 0, 10);
+        });
+        Assert.Contains(game.Shots, shot => shot.Velocity.Y < -200);
+        Assert.Contains(game.Shots, shot => shot.Velocity.Y > 200);
+        for (int i = 0; i < 90; i++)
+        {
+            game.Tick(default, default);
+            Assert.True(game.Shots.Count <= 5);
+        }
+        Assert.Empty(game.Shots);
     }
 }
