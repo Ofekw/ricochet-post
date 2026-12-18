@@ -19,7 +19,10 @@ internal static class Program
         try
         {
             if (playtest && args.Length < 2) throw new ArgumentException("--playtest needs a capture directory.");
-            var files = GameFiles.Open(playtest ? args[2..] : args);
+            bool scripted = playtest && args.Length > 2 && args[2] == "--replay";
+            if (scripted && args.Length < 4) throw new ArgumentException("--replay needs a JSON input file.");
+            var replay = scripted ? PlaytestReplay.Load(args[3]) : null;
+            var files = GameFiles.Open(scripted ? args[4..] : playtest ? args[2..] : args);
             var arena = Arena.Load(files);
             var bank = JazzBank.Load(files);
             var menu = new GameMenu(arena);
@@ -37,6 +40,11 @@ internal static class Program
                 if (!playtest) SetTargetFPS(screen.FrameLimit);
                 using var audio = new MatchAudio(files, bank, menu) { Muted = playtest };
                 using var view = new MatchView(arena, bank, menu);
+                if (replay != null)
+                {
+                    replay.Capture(menu, view, audio, args[1]);
+                    return 0;
+                }
                 if (playtest) return Playtest(menu, view, audio, args[1]);
                 Play(menu, view, audio);
                 return 0;

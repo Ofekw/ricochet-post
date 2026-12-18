@@ -42,4 +42,29 @@ Build with the .NET 10 SDK and Node.js 24.2 or newer using `dotnet build .\game\
 
 `.\play\local\RicochetPost.exe --playtest .\play\replay` runs the actual renderer in a hidden, muted window and saves game-only images of the menus, generated arenas, CPU match, extra lives, rematch, terrain damage and wraparound scoring. It uses scripted inputs, not the Windows mouse or keyboard.
 
+## Replay your own inputs
+
+Save this as `play\return.json`. From the home menu it chooses two players, readies both, runs to opposite edges and has P1 dash into P2's shot.
+
+```json
+{
+  "skip": 202, "every": 4,
+  "steps": [
+    { "key": "down" }, { "key": "accept" },
+    { "p1": { "fire": true }, "p2": { "fire": true } },
+    { "ticks": 199 },
+    { "ticks": 76, "p1": { "move": -1 }, "p2": { "move": 1 } },
+    { "ticks": 30 }, { "p2": { "fire": true } }, { "ticks": 37 },
+    { "p1": { "dash": true } }, { "ticks": 63 },
+    { "ticks": 260, "p1": { "fire": true } }
+  ]
+}
+```
+
+Run `dotnet .\play\local\RicochetPost.dll --playtest .\play\take1 --replay .\play\return.json` with a new or empty output folder. The usual `--soldat` and `--jj2` overrides can follow the JSON path. Inspect `frame-000354.png`, change the dash timing and replay into `take2`. `frames.json` lists the sampled ticks, game state and exact impact ticks. Keep captures private.
+
+Each step holds the given `p1` and `p2` inputs for `ticks` (default 1); omitted controls release. Use `move` and `aim` (e.g. `{"x":0,"y":1}` for down) with axes from -1 to 1, and `jump`, `fire`, `dash` or `back` booleans. A menu `key` (`up`, `down`, `left`, `right`, `accept`, `back`) or a map `digit` (0-9) uses the first tick of a step instead of advancing the match. Use explicit digits rather than random rolls. For solo, start with two `accept` steps, then ready P1 alone.
+
+Tick 0 is the first rendered input. At 120 ticks/s, `skip` (default 0) runs the lead-in without saving images and `every` (default 4) samples at 30 fps. All ticks still render. For a closer look, use `every: 1` over a short interval. Scripts are limited to 60 seconds; full-size PNGs can take significant space.
+
 Personal prototype by Ofekw, built with [Raylib-cs](https://github.com/raylib-cs/raylib-cs) and [raylib](https://www.raylib.com/) (zlib). Not a Melty release. The intended remix terms are MIT for original code and CC BY 4.0 for future original art, not for either game's content. Replace the prototype art and confirm rights before distributing anything.
