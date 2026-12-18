@@ -13,6 +13,18 @@ internal sealed partial class MatchView
     private Dictionary<Shot, Flight> flights = [], previousFlights = [];
     private readonly List<(Vector2 At, Vector2 Axis, Color Tint, float Born)> crossings = [];
 
+    private float BlastRadius(Vector2 position, Player owner)
+    {
+        // A detonating charge emits Chip at its center just before it leaves the shot list.
+        for (int i = game.Shots.Count - 1; i >= 0; i--)
+        {
+            var shot = game.Shots[i];
+            if (shot.Armed && shot.Owner == owner && shot.Position == position && shot.Age >= Shot.FuseDelay)
+                return shot.Weapon.Crater;
+        }
+        return 0;
+    }
+
     private ContactStroke Contact(Vector2 position, Player target, bool returned)
     {
         // Impact fires before removal, but after a parry has reversed the velocity and changed owner.
@@ -93,6 +105,11 @@ internal sealed partial class MatchView
             bool known = previousFlights.TryGetValue(shot, out var last);
             var from = known ? last.At : World(shot.Owner.Muzzle);
             if (shot.Wrapped) TrackCrossing(from, at, shot.Returned ? Gold : tint);
+            if (shot.Armed)
+            {
+                flights[shot] = new(at, at, shot.Owner, shot.Bounces, 0);
+                continue;
+            }
 
             // Start a fresh stroke on a turn; never draw back through the bank or the defender.
             bool turn = known ? last.Owner != shot.Owner || last.Banks != shot.Bounces
@@ -176,11 +193,56 @@ internal sealed partial class MatchView
             float size = 1 + (shot.Weapon.Radius - 5) * 0.045f;
             foreach (var at in Copies(World(shot.Position), 40, copies))
             {
-                if (shot.Weapon.Id == Weapon.Bouncer.Id)
+                if (shot.Armed)
+                    Planted(at, tint, shot.Age);
+                else if (shot.Weapon.Id == Weapon.Fuse.Id)
+                    Charge(at, tint, shot.Returned ? Gold : Paper);
+                else if (shot.Weapon.Id == Weapon.Bouncer.Id)
                     BankBall(at, shot.Weapon.Radius + 8, shot.Age * 10, tint, shot.Returned);
                 else
                     AirMail(at, axis * size, tint, shot.Returned);
             }
+        }
+    }
+
+    private static void Charge(Vector2 at, Color tint, Color light)
+    {
+        var spark = at + new Vector2(11, -18);
+        DrawLineEx(at, spark, 12, Ink);
+        DrawLineEx(at, spark, 5, light);
+        DrawCircleV(spark, 5, light);
+        DrawCircleV(at, 17, Ink);
+        DrawCircleV(at, 13, tint);
+        DrawCircleV(at, 8, Ink);
+        DrawCircleV(at - new Vector2(3, 3), 4, light);
+    }
+
+    private static void Planted(Vector2 at, Color tint, float age)
+    {
+        float left = Math.Clamp(1 - age / Shot.FuseDelay, 0, 1);
+        float end = -90 + 360 * left;
+        var wick = at + new Vector2(MathF.Sin(left * MathF.Tau), -MathF.Cos(left * MathF.Tau)) * 22;
+        DrawRing(at, 17, 27, -90, end, 32, Ink);
+        DrawRing(at, 19, 25, -90, end, 32, left < 0.25f ? Paper : Gold);
+        DrawCircleV(wick, 5, Paper);
+        DrawCircleV(at, 16, Ink);
+        DrawCircleV(at, 14, tint);
+        DrawCircleV(at, 11, Ink);
+        DrawLineEx(at - Vector2.UnitY * 9, at + Vector2.UnitY, 6, Paper);
+        DrawCircleV(at + Vector2.UnitY * 6, 3, Paper);
+    }
+
+    private static void Detonate(Vector2 at, Color tint, float radius, float t)
+    {
+        float reach = radius * (1 - 0.58f * (1 - t) * (1 - t));
+        for (int i = 0; i < 8; i++)
+        {
+            var (y, x) = MathF.SinCos((i + 0.5f) * MathF.Tau / 8);
+            var ray = new Vector2(x, y);
+            var side = new Vector2(-y, x) * (10 * (1 - t));
+            var tip = at + ray * (reach + 24 * (1 - t));
+            var basePoint = at + ray * reach;
+            DrawTriangle(tip, basePoint - side, basePoint + side, Fade(i % 2 == 0 ? tint : Paper, 1 - t));
         }
     }
 

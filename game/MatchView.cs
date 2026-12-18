@@ -18,7 +18,7 @@ internal sealed partial class MatchView : IDisposable
     private readonly Font display = Typeface(Style.Arena.DisplayFont, 132);
     private readonly Font small = Typeface(Style.Arena.TextFont, 40);
     private readonly RenderTexture2D surface = NewTarget();
-    private readonly List<(Vector2 At, Player Player, float Born, ImpactKind Kind, ContactStroke Stroke)> sparks = [];
+    private readonly List<(Vector2 At, Player Player, float Born, ImpactKind Kind, ContactStroke Stroke, float Blast)> sparks = [];
     private readonly Arena arena;
     private readonly StageView stage;
     private readonly JazzBank bank;
@@ -44,7 +44,8 @@ internal sealed partial class MatchView : IDisposable
         var player = seat == Seat.One ? game.One : game.Two;
         var stroke = kind is ImpactKind.Return or ImpactKind.Hit
             ? Contact(position, player, kind == ImpactKind.Return) : default;
-        sparks.Add((World(position), player, clock, kind, stroke));
+        float blast = kind == ImpactKind.Chip ? BlastRadius(position, player) : 0;
+        sparks.Add((World(position), player, clock, kind, stroke, blast));
     }
 
     public static Rectangle Viewport
@@ -396,14 +397,16 @@ internal sealed partial class MatchView : IDisposable
     private void Effects()
     {
         Span<Vector2> copies = stackalloc Vector2[4];
-        foreach (var (at, player, born, kind, stroke) in sparks)
+        foreach (var (at, player, born, kind, stroke, blast) in sparks)
         {
             float t = (clock - born) / Size.Trail;
             var color = GetColor(player.Seat.Tint);
             foreach (var pos in Copies(at, 110, copies))
             {
                 if (stroke.Back != Vector2.Zero) ContactTail(pos, stroke, t);
-                if (kind == ImpactKind.AirJump)
+                if (blast > 0)
+                    Detonate(pos, color, blast, t);
+                else if (kind == ImpactKind.AirJump)
                     DrawEllipseLines((int)pos.X, (int)pos.Y + 22, 18 + t * 23, 5 + t * 6, Fade(color, 1 - t));
                 else if (kind == ImpactKind.Collect)
                 {

@@ -105,8 +105,8 @@ export function validate(sheets) {
         issues.push(`${path}.Cooldown: must leave time between dashes`);
       if (table === 'Rules' && row?.TradeAmmo > row?.Ammo)
         issues.push(`${path}.TradeAmmo: must fit a full ammo pickup`);
-      if (table === 'Pickup' && (row?.Station === 'Crate' ? !(row.Rounds > 0 && weapons.includes(id)) : row?.Rounds > 0))
-        issues.push(`${path}: only a weapon crate can hold rounds and it needs a matching weapon`);
+      if (table === 'Pickup' && (['Crate', 'Rack'].includes(row?.Station) ? !(row.Rounds > 0 && weapons.includes(id)) : row?.Rounds > 0))
+        issues.push(`${path}: only a weapon station can hold rounds and it needs a matching weapon`);
       if (table === 'Station' && (!stock(id).length || row?.Choice > stock(id).length))
         issues.push(`${path}: no pickup for the chosen slot`);
       if (table === 'Dial' && types.field[1](row?.Initial)) {

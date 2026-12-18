@@ -19,6 +19,8 @@ public sealed class Shot
     public bool Returned { get; internal set; }
     public bool Wrapped { get; private set; }
     public float Age { get; internal set; }
+    public const float FuseDelay = 0.45f;
+    public bool Armed { get; internal set; }
     internal int Digs { get; set; }
 
     internal static float StartOffset(WeaponRow weapon) => Motion.Arena.Radius - weapon.Radius;
@@ -227,7 +229,8 @@ public sealed class Player(SeatRow seat)
         Health = Math.Max(0, Health - shot.Weapon.Damage);
         if (shot.Weapon == Weapon.Rime) Chill = 0.85f;
         HitTime = round.HitGrace;
-        Velocity += Vector2.Normalize(shot.Velocity) * round.Kick;
+        var push = shot.Armed ? Arena.Delta(shot.Position, Position) : shot.Velocity;
+        if (push != Vector2.Zero) Velocity += Vector2.Normalize(push) * round.Kick;
     }
 
     internal bool TryReturn(Shot shot)
@@ -236,7 +239,13 @@ public sealed class Player(SeatRow seat)
         parried = true;
         shot.Returned = true;
         shot.Owner = this;
-        shot.Velocity = -shot.Velocity;
+        if (shot.Armed)
+        {
+            shot.Armed = false;
+            shot.Age = 0;
+            shot.Velocity = Vector2.Normalize(Aim - Vector2.UnitY * 0.24f) * shot.Weapon.Speed;
+        }
+        else shot.Velocity = -shot.Velocity;
         return true;
     }
 
@@ -548,12 +557,54 @@ public sealed class Duel(Arena arena)
         PlaySample?.Invoke(shot.Weapon.Sound);
     }
 
+    private void Plant(Shot shot)
+    {
+        shot.Armed = true;
+        shot.Velocity = Vector2.Zero;
+        shot.Age = 0;
+        PlaySample?.Invoke(shot.Weapon.Sound);
+    }
+
+    private bool Return(Shot shot, Player target)
+    {
+        if (!target.TryReturn(shot)) return false;
+        PlayCue?.Invoke(Cue.Return);
+        Impact?.Invoke(shot.Position, target.Seat, ImpactKind.Return);
+        return true;
+    }
+
+    private void Strike(Shot shot, Player target)
+    {
+        if (target.Shield > 0 || target.HitTime > 0)
+        {
+            if (target.Shield > 0) PlayCue?.Invoke(Cue.Block);
+            Impact?.Invoke(shot.Position, target.Seat, ImpactKind.Block);
+            return;
+        }
+        target.Hit(shot);
+        if (target.Health == 0) Finisher = shot;
+        PlayCue?.Invoke(Cue.Hit);
+        Impact?.Invoke(shot.Position, target.Seat, ImpactKind.Hit);
+    }
+
     private bool Advance(Shot shot)
     {
         var weapon = shot.Weapon;
-        shot.Age += Step;
-        if (shot.Age >= weapon.Lifetime) return false;
         var target = shot.Owner == One ? Two : One;
+        shot.Age += Step;
+        if (shot.Armed)
+        {
+            var gap = Arena.Delta(shot.Position, target.Position);
+            if (gap.Length() <= weapon.Radius + Motion.Arena.Radius && Return(shot, target)) return true;
+            if (shot.Age < Shot.FuseDelay) return true;
+            arena.Ground.Dig(shot.Position, weapon.Crater);
+            Impact?.Invoke(shot.Position, shot.Owner.Seat, ImpactKind.Chip);
+            PlayCue?.Invoke(Cue.Chip);
+            if (gap.Length() <= weapon.Crater + Motion.Arena.Radius && !arena.Ground.CrossesSteel(shot.Position, gap, 0))
+                Strike(shot, target);
+            return false;
+        }
+        if (shot.Age >= weapon.Lifetime) return false;
         if (weapon == Weapon.Hound) shot.Guide(target.Muzzle);
         shot.Velocity += Vector2.UnitY * (weapon.Gravity * Step);
         int steps = Math.Max(1, (int)MathF.Ceiling(shot.Velocity.Length() * Step / weapon.Radius));
@@ -562,6 +613,12 @@ public sealed class Duel(Arena arena)
             shot.MoveTo(shot.Position + shot.Velocity * (Step / steps));
             if (arena.Contact(shot.Position, weapon.Radius, true, out var hit))
             {
+                if (weapon == Weapon.Fuse)
+                {
+                    shot.MoveTo(shot.Position + hit.Normal * (hit.Depth + 0.01f));
+                    Plant(shot);
+                    return true;
+                }
                 var surface = shot.Position + hit.Normal * (hit.Depth - weapon.Radius);
                 if (weapon.Crater > 0) arena.Ground.Dig(surface, weapon.Crater);
                 bool bank = shot.Bounces < weapon.Bounces && Vector2.Dot(shot.Velocity, hit.Normal) < 0;
@@ -580,24 +637,13 @@ public sealed class Duel(Arena arena)
                 }
             }
             if (Arena.Delta(shot.Position, target.Position).Length() > weapon.Radius + Motion.Arena.Radius) continue;
-            if (target.TryReturn(shot))
+            if (Return(shot, target)) return true;
+            if (weapon == Weapon.Fuse && target.Shield == 0)
             {
-                PlayCue?.Invoke(Cue.Return);
-                Impact?.Invoke(shot.Position, target.Seat, ImpactKind.Return);
+                Plant(shot);
                 return true;
             }
-            if (target.Shield > 0 || target.HitTime > 0)
-            {
-                if (target.Shield > 0) PlayCue?.Invoke(Cue.Block);
-                Impact?.Invoke(shot.Position, target.Seat, ImpactKind.Block);
-            }
-            else
-            {
-                target.Hit(shot);
-                if (target.Health == 0) Finisher = shot;
-                PlayCue?.Invoke(Cue.Hit);
-                Impact?.Invoke(shot.Position, target.Seat, ImpactKind.Hit);
-            }
+            Strike(shot, target);
             return false;
         }
         return true;

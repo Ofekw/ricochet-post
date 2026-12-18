@@ -16,7 +16,7 @@ Open **How to play** from home or while paused to see both keyboard layouts and 
 
 **Arena** previews the layout, starting positions and enabled pickups. Each pickup has the same mark on the map and in the match. Type a seed from `0001` to `9999` to replay a generated layout, or `0000` for Arena 3. Press **R** or controller **Y** to roll a new map from the main menu, arena preview or CPU screen.
 
-**Settings** lets you change the points to win, starting lives, health, respawns, movement and dash timing. **Loadout** switches between Mixed and unlimited use of any one weapon. A single-weapon match hides both weapon packs. Tune Blaster and Bouncer damage, speed and dig radius, or set a pickup's respawn to **Off** to remove it.
+**Settings** lets you change the points to win, starting lives, health, respawns, movement and dash timing. **Loadout** switches between Mixed and unlimited use of any one weapon. A single-weapon match hides the weapon packs. Tune Blaster and Bouncer damage, speed and dig radius, or set a pickup's respawn to **Off** to remove it.
 
 Move up or down past the visible rows or click a scroll arrow to see more rules. Back returns to the same category and scroll position. Use left and right to adjust a rule. Select it to reset just that value, or choose **Reset all rules**. Changes last until you quit. Editing rules while paused leaves the current match alone until you restart or start another one. **Sound** and **Fullscreen** stay below the categories and change immediately: left turns them off, right turns them on.
 
@@ -46,6 +46,8 @@ In Mixed, the left steel runway offers a limited weapon. The map seed sets the f
 | `0003` | Furnace | Fire down to lift off. The short jet works best up close. |
 | `0004` | Spray | Tap for a straight shot or hold to fan three shots, then pause between bursts. |
 | `0005` | Drill | Fire down to cut through successive layers. Follow the shot through the shaft to the steel catch. |
+
+In Mixed, dig through the left deck and drop out the bottom to reach the upper-left rack. **Fuse** gives you three charges. A charge plants on contact and the ring counts down for 0.45 seconds. Dash into an enemy charge before the ring runs out to kick it back and restart the timer on its next landing. A blast costs two hearts. Steel blocks it.
 
 The right runway holds **Relay**: for five seconds, the dash refills twice as fast. Return a shot while Relay is active and you can dash again as soon as that dash ends.
 

@@ -640,4 +640,58 @@ public class DuelTests
         Assert.Empty(game.Shots);
         Assert.Equal(landing, game.One.Position);
     }
+
+    [Fact]
+    public void FallingThroughTheWestShaftReachesASpecialistPackOnSteel()
+    {
+        var game = Start();
+        for (int i = 0; i < 180 && game.One.Position.Y > -300; i++)
+            game.Tick(new(Aim: Vector2.UnitY, Fire: true), default);
+        for (int i = 0; i < 40; i++) game.Tick(default, default);
+        Assert.True(game.One.Grounded && game.One.Position.Y < -300);
+        Assert.Equal(Weapon.Fuse, game.One.CurrentWeapon);
+        Assert.Equal(Pickup.Fuse.Rounds, game.One.Ammo);
+        Assert.False(game.Available(Pickup.Fuse));
+    }
+
+    [Fact]
+    public void APlantedFuseWaitsBeforeOpeningTheDeck()
+    {
+        arena.SelectMap(3);
+        var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.FuseOnly });
+        var tile = game.One.Position + Vector2.UnitY * 28;
+        game.Tick(new(Aim: Vector2.UnitY, Fire: true), default);
+        for (int i = 0; i < 26; i++) game.Tick(default, default);
+        var charge = Assert.Single(game.Shots);
+        Assert.True(arena.Contact(tile, 2, false, out _));
+        var at = charge.Position;
+        for (int i = 0; i < 12; i++) game.Tick(default, default);
+        Assert.Equal(at, charge.Position);
+        for (int i = 0; i < 30; i++) game.Tick(default, default);
+        Assert.Empty(game.Shots);
+        Assert.False(arena.Contact(tile, 2, false, out _));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ADashCanKickAnArmedChargeBackBeforeItBursts(bool kick)
+    {
+        var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.FuseOnly });
+        game.Tick(new(Fire: true), default);
+        var charge = Assert.Single(game.Shots);
+        for (int i = 0; i < 130 && !charge.Armed; i++) game.Tick(default, default);
+        Assert.True(charge.Armed);
+        Assert.Equal(game.Round.Hearts, game.Two.Health);
+        if (kick)
+        {
+            game.Tick(default, new(Move: -1, Dash: true));
+            Assert.Same(game.Two, charge.Owner);
+            Assert.True(charge.Returned && !charge.Armed && charge.Velocity.X < 0);
+        }
+        for (int i = 0; i < 240 && game.Shots.Count > 0; i++) game.Tick(default, default);
+        Assert.Empty(game.Shots);
+        Assert.Equal(game.Round.Hearts - 2, (kick ? game.One : game.Two).Health);
+        Assert.Equal(game.Round.Hearts, (kick ? game.Two : game.One).Health);
+    }
 }

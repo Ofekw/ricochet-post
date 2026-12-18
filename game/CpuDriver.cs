@@ -74,14 +74,10 @@ internal sealed class CpuDriver(Arena arena, CpuRow profile)
         {
             foreach (var shot in game.Shots)
             {
-                if (shot.Owner == self) continue;
-                var distance = Arena.Delta(shot.Position, self.Position);
-                float time = Vector2.Dot(distance, shot.Velocity) / shot.Velocity.LengthSquared();
-                if (time <= 0 || time > self.DashRules.Duration + profile.Think * 0.5f) continue;
-                if ((distance - time * shot.Velocity).Length() > Sheets.Motion.Arena.Radius + shot.Weapon.Radius) continue;
+                if (shot.Owner == self || CounterDirection(self, shot) is not int direction) continue;
                 if (random.NextSingle() < profile.Dodge)
                 {
-                    move = -Math.Sign(shot.Velocity.X);
+                    move = direction;
                     dash = true;
                     jump = false;
                 }
@@ -113,5 +109,29 @@ internal sealed class CpuDriver(Arena arena, CpuRow profile)
         var direction = arena.ShotPath(self.Muzzle, future, shot);
         float angle = MathF.Atan2(direction.Y, direction.X) + (2 * random.NextSingle() - 1) * profile.Spread;
         return new(MathF.Cos(angle), MathF.Sin(angle));
+    }
+
+    private int? CounterDirection(Player self, Shot shot)
+    {
+        var gap = Arena.Delta(shot.Position, self.Position);
+        float window = self.DashRules.Duration + profile.Think * 0.5f;
+        float contact = self.Movement.Radius + shot.Weapon.Radius;
+        if (shot.Armed)
+        {
+            float remaining = Shot.FuseDelay - shot.Age;
+            if (gap.Length() > self.Movement.Radius + shot.Weapon.Crater || self.Shield >= remaining ||
+                arena.Ground.CrossesSteel(shot.Position, gap, 0)) return null;
+
+            // Kick a reachable charge back; otherwise dash away just before it bursts.
+            float reach = self.DashRules.Speed * Math.Min(remaining, self.DashRules.Duration);
+            if (Math.Abs(gap.Y) <= contact && Math.Abs(gap.X) <= reach) return -Math.Sign(gap.X);
+            return remaining <= window ? Math.Sign(gap.X) : null;
+        }
+
+        float speedSquared = shot.Velocity.LengthSquared();
+        if (speedSquared == 0) return null;
+        float time = Vector2.Dot(gap, shot.Velocity) / speedSquared;
+        if (time <= 0 || time > window || (gap - time * shot.Velocity).Length() > contact) return null;
+        return -Math.Sign(shot.Velocity.X);
     }
 }

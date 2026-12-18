@@ -22,13 +22,15 @@
     "Hound": { "Name": "HOUND", "Sprite": "Ball", "Sound": "Boing", "Damage": 2, "Speed": 650, "Radius": 6, "Gravity": 0, "Cooldown": 0.76, "Lifetime": 2.1, "Bounces": 0, "Restitution": 0, "Crater": 32 },
     "Furnace": { "Name": "FURNACE", "Sprite": "Bolt", "Sound": "Zap", "Damage": 1, "Speed": 710, "Radius": 10, "Gravity": 0, "Cooldown": 0.1, "Lifetime": 0.41, "Bounces": 0, "Restitution": 0, "Crater": 24 },
     "Spray": { "Name": "SPRAY", "Sprite": "Bolt", "Sound": "Zap", "Damage": 1, "Speed": 1180, "Radius": 4, "Gravity": 0, "Cooldown": 0.095, "Lifetime": 0.88, "Bounces": 0, "Restitution": 0, "Crater": 16 },
-    "Drill": { "Name": "DRILL", "Sprite": "Bolt", "Sound": "Boing", "Damage": 1, "Speed": 860, "Radius": 5, "Gravity": 0, "Cooldown": 0.55, "Lifetime": 1.6, "Bounces": 0, "Restitution": 0, "Crater": 44 }
+    "Drill": { "Name": "DRILL", "Sprite": "Bolt", "Sound": "Boing", "Damage": 1, "Speed": 860, "Radius": 5, "Gravity": 0, "Cooldown": 0.55, "Lifetime": 1.6, "Bounces": 0, "Restitution": 0, "Crater": 44 },
+    "Fuse": { "Name": "FUSE", "Sprite": "Ball", "Sound": "Boing", "Damage": 2, "Speed": 740, "Radius": 7, "Gravity": 520, "Cooldown": 0.85, "Lifetime": 1.25, "Bounces": 0, "Restitution": 0, "Crater": 88 }
   },
   "Station": {
     "Ammo": { "SpawnKind": 15, "Delay": 0, "Respawn": 7, "Choice": 0 },
     "Shield": { "SpawnKind": 14, "Delay": 0, "Respawn": 11, "Choice": 0 },
     "Crate": { "SpawnKind": 0, "Delay": 0, "Respawn": 6, "Choice": 0 },
-    "Power": { "SpawnKind": 0, "Delay": 0, "Respawn": 9, "Choice": 0 }
+    "Power": { "SpawnKind": 0, "Delay": 0, "Respawn": 9, "Choice": 0 },
+    "Rack": { "SpawnKind": 0, "Delay": 0, "Respawn": 7, "Choice": 0 }
   },
   "Pickup": {
     "Ammo": { "Name": "BOUNCER", "Icon": "Ammo", "Station": "Ammo", "Size": 2.5, "Rounds": 0 },
@@ -39,6 +41,7 @@
     "Furnace": { "Name": "FURNACE", "Icon": "Bolt", "Station": "Crate", "Size": 3, "Rounds": 15 },
     "Spray": { "Name": "SPRAY", "Icon": "Ammo", "Station": "Crate", "Size": 2.5, "Rounds": 12 },
     "Drill": { "Name": "DRILL", "Icon": "Bolt", "Station": "Crate", "Size": 3, "Rounds": 4 },
+    "Fuse": { "Name": "FUSE", "Icon": "Ball", "Station": "Rack", "Size": 2.6, "Rounds": 3 },
     "Relay": { "Name": "RELAY", "Icon": "Bubble", "Station": "Power", "Size": 3, "Rounds": 0 }
   },
   "Rules": {

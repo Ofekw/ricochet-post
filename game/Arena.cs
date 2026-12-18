@@ -113,10 +113,16 @@ public sealed class Arena
 
     public Vector2 Bonus(PickupRow pickup)
     {
-        if (pickup.Station.Id is nameof(Station.Crate) or nameof(Station.Power))
+        LandingRow? platform = pickup.Station.Id switch
         {
-            var ledge = pickup.Station.Id == nameof(Station.Crate) ? Landing.WestEnd : Landing.EastEnd;
-            float x = ledge.X + ledge.Width * (ledge == Landing.WestEnd ? 2 : 1) / 3f;
+            nameof(Station.Crate) => Landing.WestEnd,
+            nameof(Station.Power) => Landing.EastEnd,
+            nameof(Station.Rack) => Landing.WestCatch,
+            _ => null
+        };
+        if (platform is { } ledge)
+        {
+            float x = ledge.X + ledge.Width * (ledge.X < Size.X / 2 ? 2 : 1) / 3f;
             return Origin + new Vector2(x, ledge.Y - 32);
         }
         var point = FindSpawn(pickup.SpawnKind, 0);

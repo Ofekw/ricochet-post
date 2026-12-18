@@ -14,6 +14,7 @@ public sealed class GameSettings
         if (station == Station.Power) return Station.PowerFor(this);
         var ammo = station == Station.Ammo ? Station.AmmoFor(this)
             : station == Station.Crate ? Station.CrateFor(this)
+            : station == Station.Rack ? Station.RackFor(this)
             : throw new InvalidOperationException($"No station defined for {station.Id}.");
         return this[Dial.Loadout] == (int)Loadout.Mixed ? ammo : ammo with { Respawn = 0 };
     }
@@ -28,7 +29,7 @@ public sealed class GameSettings
     public void Nudge(DialRow dial, int direction)
     {
         float next = this[dial] + direction * dial.Step;
-        if (dial.Unit is "loadout" or "crate" && (next < dial.Min || next > dial.Max))
+        if (dial.Unit is "loadout" or "crate" or "rack" && (next < dial.Min || next > dial.Max))
             next = direction > 0 ? dial.Min : dial.Max;
         this[dial] = Math.Clamp(next, dial.Min, dial.Max);
     }
@@ -37,6 +38,7 @@ public sealed class GameSettings
     {
         "loadout" => value == 0 ? "Mixed" : $"{Weapon.All[(int)value - 1].Id} only",
         "crate" => Drop.Label(Station.Crate, (int)value),
+        "rack" => Drop.Label(Station.Rack, (int)value),
         "rate" => value == 0 ? "Off" : $"{value:0.##} s",
         "percent" => $"{value * 100:0}%",
         "number" => $"{value:0}",

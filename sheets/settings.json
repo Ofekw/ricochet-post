@@ -6,6 +6,7 @@
     "Bouncer": { "Name": "Bouncer", "Hint": "Change the arc and how much speed each bank keeps." },
     "Pickups": { "Name": "Pickups", "Hint": "Set the first appearance and return rate of each pickup separately." },
     "Runway": { "Name": "Runway drops", "Hint": "Run out toward the screen edges for new weapons and power-ups." },
+    "Shafts": { "Name": "Shaft drops", "Hint": "Shoot through the floor, then fall out of the bottom to land on the upper steel." },
     "Motion": { "Name": "Movement", "Hint": "Change how high, fast or floaty both fighters feel." },
     "Timing": { "Name": "Dash & jumps", "Hint": "Adjust the dash return window and how forgiving jump timing is." }
   },
@@ -19,7 +20,7 @@
     "Restart": { "Group": "Match", "Label": "Next point count", "Initial": "Rules.Duel.Restart", "Min": 0.33, "Max": 2.73, "Step": 0.15, "Unit": "s", "Hint": "Countdown after players change ends or replay a trade." },
     "Break": { "Group": "Match", "Label": "Point banner", "Initial": "Rules.Duel.Break", "Min": 0.35, "Max": 3.05, "Step": 0.15, "Unit": "s", "Hint": "Time to see who scored and how the last shot landed." },
 
-    "Loadout": { "Group": "Arsenal", "Label": "Weapon types", "Initial": "Rules.Duel.Arsenal", "Min": 0, "Max": 8, "Step": 1, "Unit": "loadout", "Hint": "Mixed adds limited weapon packs to your Blaster. Single weapons have unlimited shots and no ammo pickups." },
+    "Loadout": { "Group": "Arsenal", "Label": "Weapon types", "Initial": "Rules.Duel.Arsenal", "Min": 0, "Max": 9, "Step": 1, "Unit": "loadout", "Hint": "Mixed adds limited weapon packs to your Blaster. Single weapons have unlimited shots and no ammo pickups." },
     "StartingAmmo": { "Group": "Arsenal", "Label": "Starting Bouncers", "Initial": "Rules.Duel.StartingAmmo", "Min": 0, "Max": 12, "Step": 1, "Unit": "number", "Hint": "In Mixed, spend these shots first on each life, then switch to the Blaster." },
     "TradeAmmo": { "Group": "Arsenal", "Label": "Roof Bouncers", "Initial": "Rules.Duel.TradeAmmo", "Min": 1, "Max": 12, "Step": 1, "Unit": "number", "Hint": "In Mixed, start with this many bank shots when replaying a draw on the roof." },
     "HitGrace": { "Group": "Arsenal", "Label": "Hit protection", "Initial": "Rules.Duel.HitGrace", "Min": 0.07, "Max": 0.57, "Step": 0.05, "Unit": "s", "Hint": "After a hit, shots cannot hurt you again for this long." },
@@ -57,6 +58,10 @@
     "PowerRate": { "Group": "Runway", "Label": "Power-up respawn", "Initial": "Station.Power.Respawn", "Min": 0, "Max": 30, "Step": 1, "Unit": "rate", "Hint": "The right runway holds Relay. Dash recovery is twice as fast and a clean return refunds your dash." },
     "PowerDelay": { "Group": "Runway", "Label": "First power-up", "Initial": "Station.Power.Delay", "Min": 0, "Max": 20, "Step": 1, "Unit": "s", "Hint": "Time before the first right runway power-up appears." },
     "PowerTime": { "Group": "Runway", "Label": "Power-up duration", "Initial": "Rules.Duel.PowerTime", "Min": 1, "Max": 12, "Step": 0.5, "Unit": "s", "Hint": "How long a power-up lasts. Leave the runway drop before claiming it again." },
+
+    "Rack": { "Group": "Shafts", "Label": "Upper left weapon", "Initial": "Station.Rack.Choice", "Min": 0, "Max": 1, "Step": 1, "Unit": "rack", "Hint": "The left shaft leads to specialist weapons. Choose one for practice or cycle through them." },
+    "RackRate": { "Group": "Shafts", "Label": "Rack respawn", "Initial": "Station.Rack.Respawn", "Min": 0, "Max": 30, "Step": 1, "Unit": "rate", "Hint": "Time until the next specialist weapon appears. Off removes it. Mixed only." },
+    "RackDelay": { "Group": "Shafts", "Label": "First rack", "Initial": "Station.Rack.Delay", "Min": 0, "Max": 20, "Step": 1, "Unit": "s", "Hint": "Delay the opening pack to make both players fight for the upper landing." },
 
     "Run": { "Group": "Motion", "Label": "Run speed", "Initial": "Motion.Arena.Run", "Min": 285, "Max": 735, "Step": 25, "Unit": "px/s", "Hint": "Top running speed on land and in the air." },
     "Jump": { "Group": "Motion", "Label": "Jump power", "Initial": "Motion.Arena.Jump", "Min": 720, "Max": 1440, "Step": 60, "Unit": "px/s", "Hint": "The upward push on takeoff. Higher jumps reach upper routes earlier." },
