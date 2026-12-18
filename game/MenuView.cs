@@ -78,10 +78,12 @@ internal sealed partial class MatchView
         foreach (var item in Pickup.All)
         {
             if (menu.Settings.PickupFor(item, arena.Seed).Respawn == 0) continue;
-            var at = World(arena.Bonus(item));
-            DrawCircleV(at, 31, Ink);
-            DrawRing(at, 29, 33, 0, 360, 32, item == Pickup.Ammo ? Bonus : Paper);
-            stage.Sprite(bank.Get(item.Icon).At(menuClock), at, item.Size * 1.35f, centered: true);
+            // Keep the larger postcard mark resting on the pickup's ledge.
+            var at = World(arena.Bonus(item)) - new Vector2(0, 16);
+            var tint = item == Pickup.Shield ? Paper : Bonus;
+            DrawCircleV(at, 48, Ink);
+            DrawRing(at, 43, 48, 0, 360, 32, tint);
+            PickupGlyph(item.Id, at, 36, tint);
         }
         EndTextureMode();
     }

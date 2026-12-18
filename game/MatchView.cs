@@ -383,7 +383,7 @@ internal sealed partial class MatchView : IDisposable
         pos.Y += 4 * MathF.Sin(clock * 3.8f);
         DrawCircleV(pos, 25, Fade(Ink, 0.72f));
         DrawRing(pos, 22, 25, clock * 110, clock * 110 + 270, 32, tint);
-        stage.Sprite(bank.Get(pickup.Icon).At(clock), pos, pickup.Size, centered: true);
+        PickupGlyph(pickup.Id, pos, 18, tint);
         if (game.Phase is not (Phase.Fight or Phase.Countdown)) return;
         var label = pos - new Vector2(0, 43);
         float nearest = Math.Min(Vector2.Distance(label, World(game.One.Position)),
