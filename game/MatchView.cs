@@ -192,22 +192,31 @@ internal sealed partial class MatchView : IDisposable
 
     private void Selection(Couch couch)
     {
-        DrawRectangle(0, 0, Size.Width, Size.Height, Fade(Ink, 0.83f));
-        var one = GetColor(Seat.One.Tint);
-        var two = GetColor(Seat.Two.Tint);
-        Strip(-70, 83, 539, 7, 7, one);
-        Strip(1130, 83, 540, 7, 7, two);
-        Text(Size.Title.ToUpperInvariant(), 800, 85, 116, Paper, true);
-        Text($"{menu.MapName}    /    FIRST TO {game.Round.Target}    /    {game.Round.Lives} {(game.Round.Lives == 1 ? "LIFE" : "LIVES")}    /    {game.Round.Hearts} HP",
-            800, 165, 28, Paper);
-        SelectSeat(game.One, 401, couch.FirstPad);
-        SelectSeat(game.Two, 1199, couch.SecondPad);
-        Strip(737, 340, 102, 92, 24, Paper);
-        Text("VS", 800, 385, 70, Ink, true);
-        Text("Hold fire to track your rival across the edge. Dash into a shot to send it back.", 800, 811, 26, Gold);
-        string back = couch.FirstPad >= 0 || couch.SecondPad >= 0 ? $"{Key(Keys.Pause)} / {Button(Buttons.Back)}" : Key(Keys.Pause);
-        Text($"{Key(Keys.Fullscreen)}  fullscreen      {Key(Keys.Mute)}  sound      {Key(Keys.Capture)}  screenshot      {back}  back",
-            800, 860, 23, Fade(Paper, 0.78f));
+        DrawRectangle(0, 0, Size.Width, Size.Height, Fade(Ink, 0.91f));
+        bool solo = game.Opponent != null;
+        Strip(-20, 78, 424, 9, 7, Cyan);
+        Strip(1189, 78, 424, 9, 7, Pink);
+        Line(solo ? "PICK YOUR FIGHTER" : "PICK FIGHTERS", 800, 82, 94, 706, Paper, true, center: true);
+        SelectSeat(game.One, 400, couch.FirstPad);
+        SelectSeat(game.Two, 1200, couch.SecondPad);
+        Strip(738, 301, 102, 85, 22, Paper);
+        Text("VS", 800, 344, 72, Ink, true);
+
+        DrawRectangle(0, 795, Size.Width, 105, Ink);
+        DrawRectangle(0, 795, Size.Width, 3, Fade(Steel, 0.32f));
+        ChoiceIcon(Choice.Layout, new(88, 846), Steel);
+        Line(menu.MapName, 135, 846, 46, 210, Paper, true);
+        Trophy(new(401, 846), Gold);
+        Line($"FIRST TO {game.Round.Target}", 445, 846, 43, 226, Paper, true);
+        Courier(new(743, 846), Cyan, 0.86f);
+        int lives = game.Round.Lives;
+        Line($"{lives} {(lives == 1 ? "LIFE" : "LIVES")}", 783, 846, 43, 175, Paper, true);
+        Heart(new(1020, 846), Pink);
+        Line($"{game.Round.Hearts} HP", 1063, 846, 43, 140, Paper, true);
+        // B releases a ready player before it can back out of the lobby.
+        bool padBack = (couch.FirstPad >= 0 || couch.SecondPad >= 0) && !game.One.Ready && (solo || !game.Two.Ready);
+        Keycap(1389, 846, 78, padBack ? Button(Buttons.Back) : Key(Keys.Pause), padBack);
+        Line("Back", 1444, 846, 34, 119, Paper);
     }
 
     private void SelectSeat(Player player, int x, int controller)
@@ -216,58 +225,69 @@ internal sealed partial class MatchView : IDisposable
         var fighter = player.Character;
         var tint = GetColor(seat.Tint);
         bool left = player == game.Two;
-        string jump = Key(seat.Jump);
-        string fire = Key(seat.Fire);
-        string move = $"{Key(seat.Left)} / {Key(seat.Right)}";
-        string device = controller >= 0 ? $"PAD {controller + 1}" : seat.Mouse ? "KEYS + MOUSE" : "KEYS";
         bool cpu = left && game.Opponent != null;
-        if (cpu) device = menu.Difficulty.Name.ToUpperInvariant();
-        Text($"{Label(player)}   /   {device}", x, 229, 32, tint);
+        bool pad = controller >= 0;
+        bool choosing = !cpu && !player.Ready;
+        var center = new Vector2(x, 340);
+        DrawCircleV(center, 158, Fade(tint, 0.13f));
+        DrawRing(center, 151, 158, -90, 270, 80, Fade(tint, cpu || choosing ? 0.34f : 0.9f));
 
         // A dotted flight path previews the selected airborne move before either player locks in.
         for (int i = 0; i <= 30; i++)
         {
             float u = i / 30f;
             float h = fighter.GlideLimit > 0 ? MathF.Sin(u * 2.2f) : Math.Abs(MathF.Sin(u * MathF.PI * 2));
-            float y = 439 - 112 * h;
-            float px = x + (left ? -1 : 1) * (u - 0.5f) * 386;
-            DrawCircleV(new(px, y), i == (int)(clock * 16) % 31 ? 7 : 3, Fade(tint, 0.7f));
+            float y = 425 - 143 * h;
+            float px = x + (left ? -1 : 1) * (u - 0.5f) * 400;
+            DrawCircleV(new(px, y), i == (int)(clock * 16) % 31 ? 8 : 3, Fade(tint, 0.75f));
         }
-        DrawEllipse(x, 467, 115, 13, Fade(Ink, 0.9f));
+        DrawEllipse(x, 462, 117, 15, Fade(Ink, 0.9f));
         var sprite = bank.Get(fighter, Pose.Stand).At(clock);
-        stage.Sprite(sprite, new(x, 368 + 3 * MathF.Sin(clock * 3 + (left ? 2 : 0))), 4.2f, left);
-        if (!cpu && !player.Ready)
+        stage.Sprite(sprite, new(x, 335 + 4 * MathF.Sin(clock * 3 + (left ? 2 : 0))), 5.1f, left, centered: true);
+        int tag = x + (left ? 157 : -157);
+        Strip(tag - 84, 176, 153, 69, 15, Ink);
+        Strip(tag - 79, 171, 143, 64, 15, tint);
+        Courier(new(tag - 36, 203), tint, 0.91f, cpu);
+        Line(Label(player), tag + 25, 203, 53, 72, Ink, true, center: true);
+        if (choosing)
         {
             for (int d = -1; d <= 1; d += 2)
             {
-                var arrow = new Vector2(x + d * (246 + MathF.Sin(clock * 5) * 4), 374);
-                DrawLineEx(arrow, arrow + new Vector2(-d * 20, -20), 8, tint);
-                DrawLineEx(arrow, arrow + new Vector2(-d * 20, 20), 8, tint);
+                int at = x + d * 248;
+                var key = d < 0 ? seat.Left : seat.Right;
+                bool arrow = pad || key is KeyboardKey.Left or KeyboardKey.Right;
+                Keycap(at, 340, 58, arrow ? "" : Key(key), pad, tint);
+                if (arrow) Chevron(new(at + d * 5, 340), d * Vector2.UnitX, 12, Ink);
+                else Chevron(new(at + d * 62, 340), d * Vector2.UnitX, 16, tint);
             }
         }
-        Text(fighter.Name.ToUpperInvariant(), x, 518, 83, Paper, true);
-        Text(fighter.Ability, x, 579, 34, tint);
-        Text(fighter.Hint, x, 613, 27, Paper);
-        Strip(x - 317, 649, 620, 62, 14, cpu || player.Ready ? tint : Fade(tint, 0.17f));
+        Line(fighter.Name.ToUpperInvariant(), x, 534, 89, 520, Paper, true, center: true);
+        Line(fighter.Hint, x, 599, 34, 600, tint, center: true);
         if (cpu)
         {
-            Text("CPU READY", x, 680, 32, Ink);
-            Paragraph(menu.Difficulty.Hint, x, 746, 590, 25, Paper);
+            DifficultyBars(new(x - 140, 706), Array.IndexOf(Cpu.All, menu.Difficulty), tint);
+            Line(menu.Difficulty.Name.ToUpperInvariant(), x, 706, 53, 192, Paper, true, center: true);
+            ChoiceIcon(Choice.Done, new(x + 144, 706), tint);
             return;
         }
-        if (player.Ready)
-            Text("READY   /   " + (controller >= 0 ? Button(Buttons.Back) : jump) + " to change", x, 680, 29, Ink);
+        if (choosing)
+        {
+            Ribbon(new(x - 290, 649, 580, 106), true);
+            if (pad) ChoiceIcon(Choice.Controls, new(x - 226, 702), Ink);
+            else Courier(new(x - 226, 702), tint, 1.04f);
+            Line(pad ? $"PAD {controller + 1}" : Label(player), x - 185, 703, 43, 90, Ink, true);
+            string ready = pad ? Button(Buttons.Jump) : Key(seat.Fire);
+            Keycap(x - 35, 702, ready.Length > 1 ? 108 : 49, ready, pad, Ink, 1.35f);
+            Line("READY", x + 55, 702, 69, 159, Ink, true);
+            Chevron(new(x + 240, 702), Vector2.UnitX, 16, Ink);
+        }
         else
-            Text(controller >= 0 ? $"D-PAD  switch     {Button(Buttons.Jump)}  ready" : $"{move}  switch     {fire}  ready",
-                x, 680, 28, tint);
-        string motion = controller >= 0
-            ? $"{Button(Buttons.Jump)} / {Button(Buttons.AltJump)}  jump    {Button(Buttons.Dash)}  dash"
-            : $"{jump}  jump    {Key(seat.Dash)}  dash";
-        string aim = controller >= 0
-            ? $"{Button(Buttons.Fire)} / {Button(Buttons.Trigger)}  fire    R stick  aim"
-            : $"{fire}  fire    {Key(seat.Up)} / {Key(seat.Down)}  aim" + (seat.Mouse ? "    Click  free aim" : "");
-        Text(motion, x, 735, 25, Paper);
-        Text(aim, x, 766, 25, Paper);
+        {
+            ChoiceIcon(Choice.Done, new(x - 232, 702), tint);
+            Line("READY", x - 185, 702, 54, 165, tint, true);
+            Keycap(x + 25, 702, 145, pad ? Button(Buttons.Back) : Key(seat.Jump), pad);
+            Line("Change", x + 116, 702, 34, 137, Paper);
+        }
     }
 
     // A sprite crossing a seam is visible on both sides, but has only one name tag.

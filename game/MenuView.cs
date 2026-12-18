@@ -147,7 +147,7 @@ internal sealed partial class MatchView
         if (focus)
         {
             // The streak settles behind the new focus without moving the label or hit target.
-            float trail = Math.Clamp(1 - (menuClock - focusAt) / 0.16f, 0, 1);
+            float trail = menu.Page == MenuPage.Fighters ? 1 : Math.Clamp(1 - (menuClock - focusAt) / 0.16f, 0, 1);
             float x = box.X - 72 * trail * trail;
             Strip(x, box.Y + box.Height / 2 - 16, box.X + 20 - x, 11, 4, Fade(Gold, trail));
             Strip(x - 20, box.Y + box.Height / 2 + 6, box.X + 36 - x, 8, 4, Fade(Gold, trail));
