@@ -18,7 +18,7 @@ internal sealed partial class MatchView : IDisposable
     private readonly Font display = Typeface(Style.Arena.DisplayFont, 132);
     private readonly Font small = Typeface(Style.Arena.TextFont, 40);
     private readonly RenderTexture2D surface = NewTarget();
-    private readonly List<(Vector2 At, Color Tint, float Born, ImpactKind Kind)> sparks = [];
+    private readonly List<(Vector2 At, Player Player, float Born, ImpactKind Kind, ContactStroke Stroke)> sparks = [];
     private readonly Arena arena;
     private readonly StageView stage;
     private readonly JazzBank bank;
@@ -36,7 +36,15 @@ internal sealed partial class MatchView : IDisposable
         stage = new StageView(arena);
         SetTextureFilter(surface.Texture, TextureFilter.Bilinear);
         SetTextureFilter(preview.Texture, TextureFilter.Bilinear);
-        game.Impact += (position, seat, kind) => sparks.Add((World(position), GetColor(seat.Tint), clock, kind));
+        game.Impact += OnImpact;
+    }
+
+    private void OnImpact(Vector2 position, SeatRow seat, ImpactKind kind)
+    {
+        var player = seat == Seat.One ? game.One : game.Two;
+        var stroke = kind is ImpactKind.Return or ImpactKind.Hit
+            ? Contact(position, player, kind == ImpactKind.Return) : default;
+        sparks.Add((World(position), player, clock, kind, stroke));
     }
 
     public static Rectangle Viewport
@@ -116,6 +124,7 @@ internal sealed partial class MatchView : IDisposable
         {
             sparks.Clear();
             flights.Clear();
+            previousFlights.Clear();
             crossings.Clear();
         }
         else sparks.RemoveAll(spark => clock - spark.Born >= Size.Trail);
@@ -332,15 +341,16 @@ internal sealed partial class MatchView : IDisposable
             float elapsed = player.DashRules.Cooldown - player.DashCooldown;
             float length = Math.Min(98, 28 + elapsed * player.DashRules.Speed);
             var wing = new Vector2(-player.Aim.Y, player.Aim.X);
-            for (int i = -1; i <= 1; i += 2)
-            {
-                var end = pos + wing * i * 15;
-                DrawTriangle(end - player.Aim * length, end + wing * 6, end - wing * 6, tint);
-            }
             bool returned = false;
             foreach (var spark in sparks)
-                if (spark.Kind == ImpactKind.Return && spark.Tint.Equals(tint) && clock - spark.Born <= elapsed + 0.025f)
+                if (spark.Kind == ImpactKind.Return && spark.Player == player && clock - spark.Born <= elapsed + 0.025f)
                     returned = true;
+            for (int i = -1; i <= 1; i += 2)
+            {
+                var end = pos + wing * i * 17;
+                var flare = wing * (returned ? 2 : 6);
+                DrawTriangle(end - player.Aim * length, end + flare, end - flare, tint);
+            }
             if (!returned)
             {
                 var tip = pos + player.Aim * 38;
@@ -386,11 +396,13 @@ internal sealed partial class MatchView : IDisposable
     private void Effects()
     {
         Span<Vector2> copies = stackalloc Vector2[4];
-        foreach (var (at, color, born, kind) in sparks)
+        foreach (var (at, player, born, kind, stroke) in sparks)
         {
             float t = (clock - born) / Size.Trail;
-            foreach (var pos in Copies(at, 70, copies))
+            var color = GetColor(player.Seat.Tint);
+            foreach (var pos in Copies(at, 110, copies))
             {
+                if (stroke.Back != Vector2.Zero) ContactTail(pos, stroke, t);
                 if (kind == ImpactKind.AirJump)
                     DrawEllipseLines((int)pos.X, (int)pos.Y + 22, 18 + t * 23, 5 + t * 6, Fade(color, 1 - t));
                 else if (kind == ImpactKind.Collect)
@@ -406,22 +418,22 @@ internal sealed partial class MatchView : IDisposable
                 else
                     Burst(pos, color, born, kind, t);
             }
-            if (kind == ImpactKind.Return) ReturnStamp(at, color, t);
+            if (kind == ImpactKind.Return) ReturnStamp(at, player, stroke.Heading, t);
         }
     }
 
-    private void ReturnStamp(Vector2 at, Color tint, float t)
+    private void ReturnStamp(Vector2 at, Player owner, Vector2 heading, float t)
     {
-        float x = Math.Clamp(at.X, 85, Size.Width - 85);
+        float x = Math.Clamp(at.X, 110, Size.Width - 110);
         float y = at.Y + (at.Y < 240 ? 152 : -152) + 10 * MathF.Sin(t * MathF.Tau) * (1 - t);
-        Strip(x - 82, y - 24, 154, 52, 10, Ink);
-        Strip(x - 77, y - 20, 146, 40, 8, Gold);
-        Strip(x - 78, y + 20, 146, 5, 1, tint);
-        DrawRing(new(x - 43, y), 7, 12, -90, 90, 12, Ink);
-        DrawLineEx(new(x - 58, y + 9), new(x - 42, y + 9), 5, Ink);
-        DrawLineEx(new(x - 55, y - 9), new(x - 42, y - 9), 5, Ink);
-        DrawTriangle(new(x - 63, y - 9), new(x - 51, y - 1), new(x - 51, y - 17), Ink);
-        Text("RETURN", x + 17, y - 1, 33, Ink, true);
+        Strip(x - 107, y - 24, 204, 49, 10, Ink);
+        SeatStamp(owner, x - 68, y);
+        Strip(x - 38, y - 19, 132, 38, 8, Gold);
+        Text("RETURN", x + (heading.X < 0 ? 49 : 14), y - 1, 32, Ink, true);
+        var arrow = new Vector2(x + (heading.X < 0 ? -14 : 78), y);
+        var wing = new Vector2(-heading.Y, heading.X) * 11;
+        DrawLineEx(arrow - heading * 13, arrow + heading * 3, 7, Ink);
+        DrawTriangle(arrow + heading * 15, arrow - wing, arrow + wing, Ink);
     }
 
     private static void Burst(Vector2 pos, Color tint, float born, ImpactKind kind, float t)
@@ -468,6 +480,7 @@ internal sealed partial class MatchView : IDisposable
 
     public void Dispose()
     {
+        game.Impact -= OnImpact;
         stage.Dispose();
         UnloadRenderTexture(preview);
         if (small.Texture.Id != GetFontDefault().Texture.Id) UnloadFont(small);

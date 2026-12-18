@@ -31,16 +31,17 @@ internal sealed partial class MatchView
         var a = TagAnchor(game.One, game.Two);
         var b = TagAnchor(game.Two, game.One);
         var gap = Vector2.Abs(b - a);
-        if (game.One.Health > 0 && game.Two.Health > 0 && gap.X < 102 && gap.Y < 54)
+        if (game.One.Health > 0 && game.Two.Health > 0 && gap.X < 140 && gap.Y < 64)
         {
-            // Move the pair as a unit at an edge so clamping never stacks the two tags.
-            float middle = Math.Clamp((a.X + b.X) / 2, 100, Size.Width - 100);
-            float split = MathF.CopySign(51, game.Two.Position.X - game.One.Position.X);
+            // Keep the outer edges clear for damage marks, including during a dash over a seam.
+            float split = MathF.CopySign(Math.Max(51, gap.X / 2), game.Two.Position.X - game.One.Position.X);
+            float margin = 90 + Math.Abs(split);
+            float middle = Math.Clamp((a.X + b.X) / 2, margin, Size.Width - margin);
             a.X = middle - split;
             b.X = middle + split;
         }
-        PlayerTag(game.One, a);
-        PlayerTag(game.Two, b);
+        PlayerTag(game.One, a, b);
+        PlayerTag(game.Two, b, a);
     }
 
     private static Vector2 TagAnchor(Player player, Player rival)
@@ -61,7 +62,7 @@ internal sealed partial class MatchView
         return new(MathF.Round(Math.Clamp(x, 49, Size.Width - 49)), MathF.Round(y));
     }
 
-    private void PlayerTag(Player player, Vector2 at)
+    private void PlayerTag(Player player, Vector2 at, Vector2 other)
     {
         if (player.Health == 0) return;
         var pos = World(player.Position);
@@ -77,6 +78,22 @@ internal sealed partial class MatchView
         float charge = 1 - player.DashCooldown / player.DashRules.Cooldown;
         Strip(x - 44, y + 18, 80, 6, 1, Fade(Paper, 0.2f));
         Strip(x - 44, y + 18, 80 * charge, 6, 1, ready ? Gold : tint);
+        for (int i = sparks.Count - 1; i >= 0; i--)
+        {
+            var spark = sparks[i];
+            if (spark.Player != player || spark.Kind != ImpactKind.Hit) continue;
+            // A hit can land during a successful return. Keep the lost heart off the shot path.
+            float side = player == game.One ? -68 : 68;
+            if (Math.Abs(y - other.Y) < 64) side = MathF.CopySign(68, x - other.X);
+            if (x + side < 22 || x + side > Size.Width - 22) side = -side;
+            int hx = (int)(x + side), hy = (int)(y - 17 * (clock - spark.Born) / Size.Trail);
+            Heart(hx, hy, 6, Ink);
+            Heart(hx, hy, 5, Paper);
+            DrawLineEx(new(hx + 2, hy - 12), new(hx - 3, hy), 5, Ink);
+            DrawLineEx(new(hx - 5, hy), new(hx + 4, hy), 5, Ink);
+            DrawLineEx(new(hx + 3, hy), new(hx - 3, hy + 15), 5, Ink);
+            break;
+        }
     }
 
     private void Score()

@@ -8,9 +8,56 @@ namespace RicochetPost;
 
 internal sealed partial class MatchView
 {
-    private readonly record struct Flight(Vector2 At, Player Owner, int Banks, float Turned, float Seen);
-    private readonly Dictionary<Shot, Flight> flights = [];
+    private readonly record struct Flight(Vector2 At, Vector2 Tail, Player Owner, int Banks, float Turned);
+    private readonly record struct ContactStroke(Vector2 Back, Vector2 Heading, Color Tint);
+    private Dictionary<Shot, Flight> flights = [], previousFlights = [];
     private readonly List<(Vector2 At, Vector2 Axis, Color Tint, float Born)> crossings = [];
+
+    private ContactStroke Contact(Vector2 position, Player target, bool returned)
+    {
+        // Impact fires before removal, but after a parry has reversed the velocity and changed owner.
+        for (int i = game.Shots.Count - 1; i >= 0; i--)
+        {
+            var shot = game.Shots[i];
+            if (shot.Position != position || (shot.Owner == target) != returned) continue;
+            if (returned && !shot.Returned) continue;
+            var at = World(position);
+            var stroke = default(ContactStroke);
+            if (flights.TryGetValue(shot, out var last) && last.Banks == shot.Bounces && last.Owner != target)
+            {
+                var back = Arena.Delta(at, last.Tail);
+                if (back.LengthSquared() > 96 * 96) back = Vector2.Normalize(back) * 96;
+                stroke = new(back, Vector2.Zero, GetColor(last.Owner.Seat.Tint));
+                if (shot.Wrapped) TrackCrossing(last.At, at, stroke.Tint);
+            }
+            if (!returned) return stroke;
+            flights[shot] = new(at, at, target, shot.Bounces, shot.Age);
+            var heading = shot.Velocity.LengthSquared() > 0 ? Vector2.Normalize(shot.Velocity) : Vector2.Zero;
+            return stroke with { Heading = heading };
+        }
+        return default;
+    }
+
+    private static void ContactTail(Vector2 at, ContactStroke stroke, float t)
+    {
+        float fade = Math.Max(0, 1 - t / 0.65f);
+        if (fade == 0) return;
+        var start = at + stroke.Back * (0.5f + 0.5f * fade);
+        var end = at;
+        if (stroke.Heading != Vector2.Zero)
+        {
+            // Fold the old stripe alongside the outgoing one; meet at the actual turn.
+            var offset = new Vector2(-stroke.Heading.Y, stroke.Heading.X) * 10;
+            start += offset;
+            end += offset + stroke.Heading * 8;
+            DrawLineEx(end, at, 7, Fade(Gold, fade));
+        }
+        var middle = Vector2.Lerp(start, end, 0.38f);
+        DrawLineEx(start, middle, 8, Fade(Ink, fade));
+        DrawLineEx(start, middle, 5, Fade(stroke.Tint, fade * 0.75f));
+        DrawLineEx(middle, end, 12, Fade(Ink, fade));
+        DrawLineEx(middle, end, 8, Fade(stroke.Tint, MathF.Sqrt(fade)));
+    }
 
     private static void Muzzle(Vector2 origin, Vector2 aim, Color tint, float kick)
     {
@@ -35,13 +82,15 @@ internal sealed partial class MatchView
 
     private void ShotTrails()
     {
+        (flights, previousFlights) = (previousFlights, flights);
+        flights.Clear();
         Span<Vector2> copies = stackalloc Vector2[4];
         for (int i = 0; i < game.Shots.Count; i++)
         {
             var shot = game.Shots[i];
             var at = World(shot.Position);
             var tint = GetColor(shot.Owner.Seat.Tint);
-            bool known = flights.TryGetValue(shot, out var last);
+            bool known = previousFlights.TryGetValue(shot, out var last);
             var from = known ? last.At : World(shot.Owner.Muzzle);
             if (shot.Wrapped) TrackCrossing(from, at, shot.Returned ? Gold : tint);
 
@@ -49,10 +98,10 @@ internal sealed partial class MatchView
             bool turn = known ? last.Owner != shot.Owner || last.Banks != shot.Bounces
                 : shot.Returned || shot.Bounces > 0;
             float turned = turn ? shot.Age : last.Turned;
-            flights[shot] = new(at, shot.Owner, shot.Bounces, turned, clock);
             float length = Math.Min(shot.Velocity.Length() * Math.Min(0.084f, shot.Age - turned), 90);
+            var axis = length > 0 ? Vector2.Normalize(shot.Velocity) : Vector2.Zero;
+            flights[shot] = new(at, at - axis * length, shot.Owner, shot.Bounces, turned);
             if (length <= 10) continue;
-            var axis = Vector2.Normalize(shot.Velocity);
             var side = new Vector2(-axis.Y, axis.X);
             foreach (var p in Copies(at, length + 12, copies))
             {
@@ -65,9 +114,6 @@ internal sealed partial class MatchView
                     DrawLineEx(tail, p, 2.5f, Ink);
             }
         }
-        if (flights.Count > game.Shots.Count)
-            foreach (var (shot, flight) in flights)
-                if (flight.Seen != clock) flights.Remove(shot);
         DrawCrossings();
     }
 
