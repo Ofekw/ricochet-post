@@ -748,7 +748,8 @@ public sealed class Duel(Arena arena)
             Impact?.Invoke(shot.Position, target.Seat, ImpactKind.Block);
             return;
         }
-        if (target.Health == 0) Finisher = shot;
+        // Knockout spends lives after both shots resolve; a spare-life KO cannot take point credit.
+        if (target.Health == 0 && target.Lives == 1) Finisher = shot;
         PlayCue?.Invoke(Cue.Hit);
         Impact?.Invoke(shot.Position, target.Seat, ImpactKind.Hit);
     }

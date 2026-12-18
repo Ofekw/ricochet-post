@@ -397,11 +397,59 @@ public class DuelTests
         for (int i = 0; i < 5 * Motion.Arena.TickHz && game.Phase != Phase.Respawn; i++)
             game.Tick(new(Fire: true), default);
         Assert.Equal(Phase.Respawn, game.Phase);
+        Assert.Null(game.Finisher);
         Assert.Equal((2, 1, 0), (game.One.Lives, game.Two.Lives, game.One.Score));
         for (int i = 0; i < 10 * Motion.Arena.TickHz && game.Phase != Phase.Won; i++)
             game.Tick(new(Fire: true), default);
         Assert.Equal(Phase.Won, game.Phase);
         Assert.Equal((1, 0), (game.One.Score, game.Two.Lives));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SimultaneousKnockoutsCreditTheShotTakingTheLastLifeInEitherOrder(bool oneScores)
+    {
+        var game = Start(new GameSettings { [Dial.Lives] = 2, [Dial.Hearts] = 1 });
+        var direct = new Controls(Fire: true);
+        game.Tick(oneScores ? direct : default, oneScores ? default : direct);
+        for (int i = 0; i < 299; i++) game.Tick(default, default);
+        Assert.Equal(oneScores ? (2, 1) : (1, 2), (game.One.Lives, game.Two.Lives));
+        Assert.Null(game.Finisher);
+
+        // P2's wrap and P1's shorter direct shot land together regardless of who has a spare life.
+        game.Tick(default, new(Fire: true, Aim: Vector2.UnitX));
+        for (int i = 0; i < 50; i++) game.Tick(default, default);
+        game.Tick(direct, default);
+        for (int i = 0; i < Motion.Arena.TickHz && game.Phase == Phase.Fight; i++) game.Tick(default, default);
+        Assert.Equal(oneScores ? (1, 0) : (0, 1), (game.One.Lives, game.Two.Lives));
+        Assert.Equal(Phase.Point, game.Phase);
+        Assert.Same(oneScores ? game.One : game.Two, game.Winner);
+        Assert.Same(game.Winner, game.Finisher?.Owner);
+        Assert.Equal(!oneScores, game.Finisher?.Wrapped);
+    }
+
+    [Theory]
+    [InlineData(2, Phase.Point)]
+    [InlineData(1, Phase.Won)]
+    public void ADirectHitCannotEraseTheWinningWrapOnTheSameTick(int target, Phase result)
+    {
+        var game = Start(new GameSettings { [Dial.Lives] = 2, [Dial.Hearts] = 1, [Dial.Target] = target });
+        game.Tick(new(Fire: true), default);
+        for (int i = 0; i < 174; i++) game.Tick(default, default);
+        for (int i = 0; i < 50; i++) game.Tick(new(Move: -1), new(Move: 1));
+        for (int i = 0; i < 75; i++) game.Tick(default, default);
+
+        // From the outside lanes the wrap is the shorter shot.
+        game.Tick(default, new(Fire: true, Aim: new(-0.999f, -0.018f)));
+        for (int i = 0; i < 31; i++) game.Tick(default, default);
+        game.Tick(new(Fire: true, Aim: -Vector2.UnitX), default);
+        for (int i = 0; i < Motion.Arena.TickHz && game.Phase == Phase.Fight; i++) game.Tick(default, default);
+        Assert.Equal((1, 0), (game.One.Lives, game.Two.Lives));
+        Assert.Equal(result, game.Phase);
+        Assert.Same(game.One, game.Winner);
+        Assert.Same(game.One, game.Finisher?.Owner);
+        Assert.True(game.Finisher?.Wrapped);
     }
 
     [Fact]
@@ -430,6 +478,7 @@ public class DuelTests
             game.Tick(fire, fire);
         Assert.Equal(Phase.Point, game.Phase);
         Assert.Null(game.Winner);
+        Assert.Null(game.Finisher);
         for (int i = 0; i < 4 * Motion.Arena.TickHz && game.Phase != Phase.Fight; i++)
             game.Tick(default, default);
         Assert.Equal((0, 0), (game.One.Score, game.Two.Score));
@@ -441,6 +490,7 @@ public class DuelTests
         for (int i = 0; i < 2 * Motion.Arena.TickHz && game.Phase != Phase.Fight; i++)
             game.Tick(default, default);
         Assert.Equal(Phase.Fight, game.Phase);
+        Assert.Null(game.Finisher);
         Assert.True(game.One.Position.X > game.Two.Position.X);
         Assert.Equal(Fighter.Jazz, game.One.Character);
     }
