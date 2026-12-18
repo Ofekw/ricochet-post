@@ -12,6 +12,7 @@ public sealed class GameSettings
     {
         if (station == Station.Shield) return Station.ShieldFor(this);
         if (station == Station.Power) return Station.PowerFor(this);
+        if (station == Station.Ward) return Station.WardFor(this);
         var ammo = station == Station.Ammo ? Station.AmmoFor(this)
             : station == Station.Crate ? Station.CrateFor(this)
             : station == Station.Rack ? Station.RackFor(this)
@@ -22,14 +23,14 @@ public sealed class GameSettings
     internal PickupRow PickupFor(PickupRow item, int seed = 0)
     {
         var station = StationFor(item.Station);
-        if (item != Drop.Offer(station, seed)) station = station with { Respawn = 0 };
+        if (item != Drop.Offer(station, seed, (int)this[Dial.Hearts])) station = station with { Respawn = 0 };
         return item with { Station = station };
     }
 
     public void Nudge(DialRow dial, int direction)
     {
         float next = this[dial] + direction * dial.Step;
-        if (dial.Unit is "loadout" or "crate" or "rack" && (next < dial.Min || next > dial.Max))
+        if (dial.Unit is "loadout" or "crate" or "rack" or "power" or "ward" && (next < dial.Min || next > dial.Max))
             next = direction > 0 ? dial.Min : dial.Max;
         this[dial] = Math.Clamp(next, dial.Min, dial.Max);
     }
@@ -39,6 +40,8 @@ public sealed class GameSettings
         "loadout" => value == 0 ? "Mixed" : $"{Weapon.All[(int)value - 1].Id} only",
         "crate" => Drop.Label(Station.Crate, (int)value),
         "rack" => Drop.Label(Station.Rack, (int)value),
+        "power" => Drop.Label(Station.Power, (int)value),
+        "ward" => Drop.Label(Station.Ward, (int)value),
         "rate" => value == 0 ? "Off" : $"{value:0.##} s",
         "percent" => $"{value * 100:0}%",
         "number" => $"{value:0}",

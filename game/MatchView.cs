@@ -42,6 +42,8 @@ internal sealed partial class MatchView : IDisposable
     private void OnImpact(Vector2 position, SeatRow seat, ImpactKind kind)
     {
         var player = seat == Seat.One ? game.One : game.Two;
+        // A hit and a Patch can both resolve before the next draw.
+        if (kind is ImpactKind.Hit or ImpactKind.Collect) TrackHealth(player, kind == ImpactKind.Collect);
         var stroke = kind is ImpactKind.Return or ImpactKind.Hit
             ? Contact(position, player, kind == ImpactKind.Return) : default;
         float blast = kind == ImpactKind.Chip ? BlastRadius(position, player) : 0;

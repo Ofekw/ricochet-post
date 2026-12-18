@@ -422,6 +422,30 @@ public class DuelTests
         Assert.Equal(2, winners.Count);
     }
 
+    [Theory]
+    [InlineData(2, 1)]
+    [InlineData(3181, -1)]
+    public void NeitherSeatGetsFreeStockOnTheSecondTradeEvenAtMaximumReach(int seed, int direction)
+    {
+        arena.SelectMap(seed);
+        var game = Start(new GameSettings
+        {
+            [Dial.Reach] = Dial.Reach.Max, [Dial.Hearts] = 1, [Dial.Crate] = 1, [Dial.Power] = 1
+        });
+        var fire = new Controls(Fire: true);
+        for (int i = 0; i < 10 * Motion.Arena.TickHz && (game.Trades < 2 || game.Phase != Phase.Fight); i++)
+            game.Tick(fire, fire);
+        Assert.Equal(2, game.Trades);
+        var collected = new List<SeatRow>();
+        game.Impact += (_, seat, kind) => { if (kind == ImpactKind.Collect) collected.Add(seat); };
+        for (int i = 0; i < 12; i++) game.Tick(default, default);
+        Assert.Empty(collected);
+        for (int i = 0; i < 18 && collected.Count == 0; i++)
+            game.Tick(new(Move: direction), new(Move: direction));
+        Assert.Contains(Seat.One, collected);
+        Assert.Contains(Seat.Two, collected);
+    }
+
     [Fact]
     public void PausingFreezesTheLiveRoundAndReturningToPicksUnpausesTheNextOne()
     {
@@ -562,6 +586,182 @@ public class DuelTests
         Assert.Equal(game.One.DashCooldown, game.Two.DashCooldown);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OnlyHoldingRelayAtTheInstantOfAReturnRefundsTheDash(bool collectBeforeReturn)
+    {
+        arena.SelectMap(1);
+        var game = Start(new GameSettings { [Dial.Power] = 1, [Dial.PowerTime] = 1 });
+        int run = collectBeforeReturn ? 105 : 75;
+        for (int i = 0; i < run; i++) game.Tick(default, new(Move: 1));
+        for (int i = 0; i < 45; i++) game.Tick(default, default);
+        game.Tick(new(Fire: true), default);
+        var shot = Assert.Single(game.Shots);
+        for (int i = 0; i < 100 && Arena.Delta(shot.Position, game.Two.Position).Length() > 95; i++)
+            game.Tick(default, default);
+        game.Tick(default, new(Move: 1, Dash: true));
+        for (int i = 0; i < 10 && !shot.Returned; i++) game.Tick(default, default);
+        Assert.True(shot.Returned && game.Two.Dashing);
+        Assert.Equal(collectBeforeReturn, game.Two.Power == Pickup.Relay);
+        for (int i = 0; i < 20 && game.Two.Dashing; i++) game.Tick(default, default);
+        Assert.Equal(!collectBeforeReturn, game.Two.Power == Pickup.Relay);
+        game.Tick(default, new(Dash: true));
+        Assert.Equal(collectBeforeReturn, game.Two.Dashing);
+    }
+
+    [Fact]
+    public void RushAddsASecondEarlyBoltUntilThePowerRunsOut()
+    {
+        arena.SelectMap(1);
+        var game = Start(new GameSettings { [Dial.PowerTime] = 1, [Dial.Loadout] = (int)Loadout.BlasterOnly });
+        for (int i = 0; i < 105; i++) game.Tick(default, new(Move: 1));
+        var hold = new Controls(Aim: Vector2.UnitX, Fire: true);
+        for (int i = 0; i < 22; i++) game.Tick(default, hold);
+        Assert.Equal(2, game.Shots.Count);
+        game.SetPaused(true);
+        for (int i = 0; i < 130; i++) game.Tick(default, default);
+        Assert.NotNull(game.Two.Power);
+        game.SetPaused(false);
+        for (int i = 0; i < 240; i++) game.Tick(default, default);
+        Assert.Null(game.Two.Power);
+        for (int i = 0; i < 22; i++) game.Tick(default, hold);
+        Assert.Single(game.Shots);
+    }
+
+    [Theory]
+    [InlineData(1, 4)]
+    [InlineData(3, 3)]
+    public void PatchStaysForAnInjuredRunnerAndHealsUpToTwoHearts(int damage, int after)
+    {
+        arena.SelectMap(2);
+        var game = Start(new GameSettings { [Dial.BlasterDamage] = damage });
+        for (int i = 0; i < 101; i++) game.Tick(default, new(Move: 1));
+        for (int i = 0; i < 20; i++) game.Tick(default, default);
+        Assert.True(game.Available(Pickup.Patch));
+        Assert.Null(game.Two.Power);
+        game.Tick(new(Fire: true), default);
+        for (int i = 0; i < 110 && game.Two.Health == game.Round.Hearts; i++) game.Tick(default, default);
+        Assert.Equal(game.Round.Hearts - damage, game.Two.Health);
+        game.Tick(default, default);
+        Assert.Equal(after, game.Two.Health);
+        Assert.False(game.Available(Pickup.Patch));
+        Assert.Null(game.Two.Power);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public void OneHeartDuelsOfferRelayInsteadOfAnUnusablePatch(int choice)
+    {
+        arena.SelectMap(2);
+        var settings = new GameSettings
+        {
+            [Dial.Hearts] = 1, [Dial.Power] = choice, [Dial.PowerRate] = 1
+        };
+        var game = Start(settings);
+        Assert.False(game.Available(Pickup.Patch));
+        Assert.True(game.Available(Pickup.Relay));
+        for (int i = 0; i < 105; i++) game.Tick(default, new(Move: 1));
+        Assert.Equal(Pickup.Relay, game.Two.Power);
+        for (int i = 0; i < 130; i++) game.Tick(default, default);
+        Assert.True(game.Available(choice == 0 ? Pickup.Vest : Pickup.Relay));
+
+        settings[Dial.PowerRate] = 0;
+        var disabled = Start(settings);
+        Assert.DoesNotContain(Pickup.All, p => p.Station == Station.Power && disabled.Available(p));
+    }
+
+    [Fact]
+    public void VestAbsorbsTwoDamageAndOnlyTheRemainderReachesHealth()
+    {
+        arena.SelectMap(3);
+        var game = Start(new GameSettings { [Dial.BlasterDamage] = 3 });
+        for (int i = 0; i < 101; i++) game.Tick(default, new(Move: 1));
+        game.Tick(new(Fire: true), default);
+        for (int i = 0; i < 110 && game.Shots.Count > 0; i++) game.Tick(default, default);
+        Assert.Equal(game.Round.Hearts - 1, game.Two.Health);
+        Assert.Null(game.Two.Power);
+    }
+
+    [Fact]
+    public void DashReturnsSlipPastTheVestWithoutUsingItsLastPlate()
+    {
+        arena.SelectMap(3);
+        var game = Start();
+        for (int i = 0; i < 101; i++) game.Tick(default, new(Move: 1));
+        game.Tick(new(Fire: true), default);
+        for (int i = 0; i < 110; i++) game.Tick(default, default);
+        Assert.Equal((1, game.Round.Hearts), (game.Two.Armor, game.Two.Health));
+        game.Tick(default, new(Fire: true));
+        var shot = Assert.Single(game.Shots);
+        for (int i = 0; i < 95 && Arena.Delta(shot.Position, game.One.Position).Length() > 105; i++)
+            game.Tick(default, default);
+        game.Tick(new(Move: -1, Dash: true), default);
+        for (int i = 0; i < 120 && game.Shots.Count > 0; i++) game.Tick(default, default);
+        Assert.True(shot.Returned && shot.Wrapped);
+        Assert.Equal((1, game.Round.Hearts - 1), (game.Two.Armor, game.Two.Health));
+    }
+
+    [Fact]
+    public void SkippingABouncerOffTheRunwayPiercesArmor()
+    {
+        arena.SelectMap(3);
+        var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.BouncerOnly, [Dial.BouncerGravity] = 0 });
+        for (int i = 0; i < 101; i++) game.Tick(default, new(Move: 1));
+        game.Tick(new(Aim: new(-1, 0.07f), Fire: true), default);
+        var shot = Assert.Single(game.Shots);
+        for (int i = 0; i < 130 && game.Shots.Count > 0; i++) game.Tick(default, default);
+        Assert.True(shot.Bounces > 0 && shot.Wrapped);
+        Assert.Equal((2, game.Round.Hearts - 2), (game.Two.Armor, game.Two.Health));
+    }
+
+    [Theory]
+    [InlineData("fire")]
+    [InlineData("dash")]
+    [InlineData("manual hit")]
+    public void VeilBreaksAutoAimButEndsOnAnAttackDashOrHit(string reveal)
+    {
+        arena.SelectMap(4);
+        var game = Start();
+        for (int i = 0; i < 105; i++) game.Tick(default, new(Move: 1));
+        Assert.Equal(Pickup.Veil, game.Two.Power);
+        game.Tick(new(Aim: -Vector2.UnitY), default);
+        game.Tick(default, default);
+        Assert.Equal(-Vector2.UnitY, game.One.Aim);
+        if (reveal == "manual hit")
+        {
+            game.Tick(new(Aim: -Vector2.UnitX, Fire: true), default);
+            for (int i = 0; i < 110 && game.Shots.Count > 0; i++) game.Tick(default, default);
+            Assert.Equal(game.Round.Hearts - 1, game.Two.Health);
+        }
+        else game.Tick(default, new(Fire: reveal == "fire", Dash: reveal == "dash"));
+        Assert.Null(game.Two.Power);
+        game.Tick(default, default);
+        Assert.True(game.One.Aim.X < -0.9f);
+    }
+
+    [Fact]
+    public void SimultaneousShotsCannotAutoAimThroughTheOtherPlayersVeil()
+    {
+        arena.SelectMap(4);
+        var game = Start(new GameSettings
+        {
+            [Dial.Loadout] = (int)Loadout.BlasterOnly, [Dial.Power] = 5, [Dial.PowerRate] = 1
+        });
+        for (int i = 0; i < 105; i++) game.Tick(default, new(Move: 1));
+        for (int i = 0; i < 190; i++) game.Tick(new(Move: -1), new(Move: i < 120 ? -1 : 0));
+        Assert.True(game.One.Concealed && game.Two.Concealed);
+        var up = new Controls(Aim: -Vector2.UnitY);
+        game.Tick(up, up);
+        game.Tick(new(Fire: true), new(Fire: true));
+        Assert.Equal(2, game.Shots.Count);
+        Assert.All(game.Shots, shot => Assert.True(shot.Velocity.Y < 0));
+        Assert.False(game.One.Concealed || game.Two.Concealed);
+        game.Tick(default, default);
+        Assert.True(game.One.Aim.X < -0.9f && game.Two.Aim.X > 0.9f);
+    }
+
     [Fact]
     public void RimeSlowsARunnerUntilTheySpendADash()
     {
@@ -673,6 +873,106 @@ public class DuelTests
         Assert.Equal(Weapon.Fuse, game.One.CurrentWeapon);
         Assert.Equal(Pickup.Fuse.Rounds, game.One.Ammo);
         Assert.False(game.Available(Pickup.Fuse));
+    }
+
+    private Duel MeetOnUpperSteel(int seed, GameSettings? settings = null)
+    {
+        arena.SelectMap(seed);
+        settings ??= new();
+        settings[Dial.Loadout] = (int)Loadout.BlasterOnly;
+        settings[Dial.BlasterHole] = 80;
+        var game = Start(settings);
+        var dig = new Controls(Aim: Vector2.UnitY, Fire: true);
+        for (int i = 0; i < 160 && game.One.Position.Y > -300; i++) game.Tick(dig, dig);
+        for (int i = 0; i < 40; i++) game.Tick(default, default);
+        Assert.True(game.One.Grounded && game.Two.Grounded && game.Two.Position.Y < -300);
+        return game;
+    }
+
+    [Fact]
+    public void TideCatchesOneHitAndVaultsItsCarrierThroughTheCeiling()
+    {
+        var game = MeetOnUpperSteel(6);
+        Assert.Equal(Pickup.Tide, game.Two.Power);
+        for (int i = 0; i < 300 && game.Two.Power != null; i++) game.Tick(new(Fire: true), default);
+        Assert.Null(game.Two.Power);
+        Assert.Equal(game.Round.Hearts, game.Two.Health);
+        Assert.True(game.Two.Velocity.Y < -700);
+        for (int i = 0; i < 36; i++) game.Tick(default, default);
+        Assert.True(game.Two.Position.Y > 300);
+    }
+
+    [Fact]
+    public void EmberAnswersOneHitWithAFacingDependentFurnaceFan()
+    {
+        var game = MeetOnUpperSteel(1);
+        for (int i = 0; i < 300 && game.Two.Power != null; i++)
+            game.Tick(new(Fire: true), new(Aim: Vector2.UnitX));
+        var flames = game.Shots.Where(shot => shot.Owner == game.Two).ToArray();
+        Assert.Equal(3, flames.Length);
+        Assert.All(flames, shot => Assert.True(shot.Weapon == Weapon.Furnace && shot.Velocity.X > 0));
+        Assert.Equal(game.Round.Hearts, game.Two.Health);
+        Assert.Equal(game.Round.BaseWeapon, game.Two.CurrentWeapon);
+        Assert.Null(game.Two.Power);
+    }
+
+    [Fact]
+    public void ArcReflectsOnlyTheFirstShotWithoutSpendingADash()
+    {
+        var game = MeetOnUpperSteel(2);
+        for (int i = 0; i < 300 && game.Two.Power != null; i++) game.Tick(new(Fire: true), default);
+        var reflected = Assert.Single(game.Shots, shot => shot.Owner == game.Two);
+        Assert.True(reflected.Returned && reflected.Velocity.X < 0);
+        Assert.Equal(0, game.Two.DashCooldown);
+        Assert.Equal(game.Round.Hearts, game.Two.Health);
+        for (int i = 0; i < 100; i++) game.Tick(default, default);
+        Assert.True(game.One.Health < game.Round.Hearts && game.Two.Health < game.Round.Hearts);
+    }
+
+    [Fact]
+    public void ADelayedWardExpiresWithoutRefillingUnderItsCarrier()
+    {
+        var game = MeetOnUpperSteel(2, new GameSettings
+        {
+            [Dial.WardDelay] = 1, [Dial.WardRate] = 1, [Dial.PowerTime] = 1
+        });
+        Assert.Null(game.Two.Power);
+        for (int i = 0; i < 30; i++) game.Tick(default, default);
+        Assert.Equal(Pickup.Arc, game.Two.Power);
+        for (int i = 0; i < 130; i++) game.Tick(default, default);
+        Assert.Null(game.Two.Power);
+        Assert.True(game.Available(Pickup.Tide));
+        for (int i = 0; i < 300 && game.Two.Health == game.Round.Hearts; i++)
+            game.Tick(new(Fire: true), default);
+        Assert.True(game.Two.Health < game.Round.Hearts);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TakingAnotherDefenseReplacesTheVestInsteadOfStacking(bool dive)
+    {
+        arena.SelectMap(3);
+        var game = Start(new GameSettings { [Dial.Ward] = 3, [Dial.BlasterHole] = 80 });
+        for (int i = 0; i < 105; i++) game.Tick(default, new(Move: 1));
+        Assert.Equal(2, game.Two.Armor);
+        if (dive)
+        {
+            for (int i = 0; i < 120; i++) game.Tick(default, new(Move: -1));
+            for (int i = 0; i < 20; i++) game.Tick(default, default);
+            for (int i = 0; i < 180 && game.Two.Position.Y > -300; i++)
+                game.Tick(default, new(Aim: Vector2.UnitY, Fire: true));
+            for (int i = 0; i < 20; i++) game.Tick(default, default);
+            Assert.Equal(Pickup.Arc, game.Two.Power);
+        }
+        else
+        {
+            for (int i = 0; i < 320 && game.Two.Shield == 0; i++)
+                game.Tick(default, new(Move: game.Two.Position.X > 72 ? -1 : 0));
+            Assert.True(game.Two.Shield > 0);
+            Assert.Null(game.Two.Power);
+        }
+        Assert.Equal(0, game.Two.Armor);
     }
 
     [Fact]

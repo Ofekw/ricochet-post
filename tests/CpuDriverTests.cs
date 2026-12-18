@@ -1,3 +1,4 @@
+using System.Numerics;
 using RicochetPost;
 using Xunit;
 using static RicochetPost.Sheets;
@@ -18,13 +19,63 @@ public class CpuDriverTests
     }
 
     [Fact]
-    public void CrackedCanPickUpRelayWhileCarryingBouncers()
+    public void AFullHealthPatchDoesNotDivertCrackedFromItsOpening()
     {
-        var duel = Start(new GameSettings { [Dial.StartingAmmo] = 6 }, Cpu.Cracked, Fighter.Spaz);
+        arena.SelectMap(2);
+        Vector2 Opening(bool enabled)
+        {
+            var settings = new GameSettings();
+            if (!enabled) settings[Dial.PowerRate] = 0;
+            var duel = Start(settings, Cpu.Cracked, Fighter.Jazz);
+            Assert.Equal(enabled, duel.Available(Pickup.Patch));
+            for (int i = 0; i < Motion.Arena.TickHz; i++) duel.Tick(default, default);
+            Assert.Equal(duel.Round.Hearts, duel.Two.Health);
+            return duel.Two.Position;
+        }
+
+        Assert.Equal(Opening(false), Opening(true));
+    }
+
+    [Fact]
+    public void CrackedCannotFollowAnUnseenTurnUnderVeil()
+    {
+        arena.SelectMap(1);
+        Duel TakeVeilAndTurn(int move)
+        {
+            var duel = Start(new GameSettings
+            {
+                [Dial.Loadout] = (int)Loadout.BlasterOnly,
+                [Dial.BlasterHole] = 0,
+                [Dial.ShieldRate] = 0,
+                [Dial.Power] = 5
+            }, Cpu.Cracked, Fighter.Spaz);
+            for (int i = 0; i < 2 * Motion.Arena.TickHz && !duel.One.Concealed; i++)
+                duel.Tick(new(Move: -1, Dash: i == 0), default);
+            Assert.True(duel.One.Concealed);
+            for (int i = 0; i < Motion.Arena.TickHz / 4; i++)
+                duel.Tick(new(Move: move, Jump: move > 0 && i == 0), default);
+            Assert.True(duel.One.Concealed);
+            return duel;
+        }
+
+        var run = TakeVeilAndTurn(-1);
+        var turn = TakeVeilAndTurn(1);
+        Assert.NotEqual(run.One.Position, turn.One.Position);
+        Assert.Equal(run.Two.Position, turn.Two.Position);
+        Assert.Equal(run.Two.Aim, turn.Two.Aim);
+    }
+
+    [Theory]
+    [InlineData(1, "Relay")]
+    [InlineData(2, "Rush")]
+    public void CrackedCanTakeTheOfferedPowerWhileCarryingBouncers(int choice, string power)
+    {
+        var duel = Start(new GameSettings { [Dial.StartingAmmo] = 6, [Dial.Power] = choice },
+            Cpu.Cracked, Fighter.Spaz);
         for (int i = 0; i < Motion.Arena.TickHz && duel.Two.Power == null; i++)
             duel.Tick(default, default);
 
-        Assert.Equal(Pickup.Relay, duel.Two.Power);
+        Assert.Equal(power, duel.Two.Power?.Id);
         Assert.Equal(Weapon.Bouncer, duel.Two.CurrentWeapon);
     }
 }

@@ -162,9 +162,14 @@ internal sealed partial class MatchView
         {
             if (!dial.Unit.Equals(station.Id, StringComparison.OrdinalIgnoreCase)) continue;
             var configured = menu.Settings.StationFor(station);
+            int hearts = (int)menu.Settings[Dial.Hearts];
             if (configured.Choice == 0)
-                return (null, "The map picks first. Drops rotate on each point and refill.");
-            string id = Drop.Offer(configured, arena.Seed).Id;
+                return (null, station == Station.Power && hearts == 1
+                    ? "Powers rotate on each point and refill. At one heart, Relay replaces Patch."
+                    : "The map picks first. Drops rotate on each point and refill.");
+            string id = Drop.Offer(configured, arena.Seed, hearts).Id;
+            string choice = Drop.Label(station, configured.Choice);
+            if (id != choice) return (id, $"At one heart, {id} drops instead of {choice}.");
             return (id, ItemTip(id) ?? $"Every refill brings {id}. Choose Cycle to rotate drops.");
         }
         return (null, dial.Hint);

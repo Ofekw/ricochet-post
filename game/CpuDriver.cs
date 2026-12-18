@@ -7,6 +7,7 @@ internal sealed class CpuDriver(Arena arena, CpuRow profile)
     public CpuRow Profile => profile;
     private readonly Random random = new(arena.Seed);
     private Controls input;
+    private Vector2 lastSeen;
     private float elapsed, nextTurn, nextStrafe, lastHit;
     private int strafe, previousHealth;
 
@@ -26,8 +27,9 @@ internal sealed class CpuDriver(Arena arena, CpuRow profile)
         if (target.Health != previousHealth) lastHit = elapsed;
         previousHealth = target.Health;
         bool chase = elapsed - lastHit > 3;
-        var gap = Arena.Delta(self.Position, target.Position);
-        var aim = Lead(self, target);
+        if (!target.Concealed) lastSeen = target.Position;
+        var gap = Arena.Delta(self.Position, lastSeen);
+        var aim = target.Concealed ? self.Aim : Lead(self, target);
         if (elapsed >= nextStrafe)
         {
             strafe = random.Next(2) == 0 ? -1 : 1;
@@ -91,9 +93,8 @@ internal sealed class CpuDriver(Arena arena, CpuRow profile)
 
     private static bool Wants(Player self, PickupRow item)
     {
-        if (item == Sheets.Pickup.Shield) return self.CanClaimShield;
-        if (item == Sheets.Pickup.Relay) return self.Power != item;
-        return self.Ammo == 0;
+        bool ammo = item == Sheets.Pickup.Ammo || item.Rounds > 0;
+        return self.CanClaim(item) && (!ammo || self.Ammo == 0);
     }
 
     private Vector2 Lead(Player self, Player target)

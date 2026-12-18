@@ -10,19 +10,21 @@ public readonly partial record struct PickupRow
 }
 
 // A station has one clock and one visible offer, even when it cycles through several packs.
-internal sealed class Drop(StationRow station)
+internal sealed class Drop(StationRow station, int hearts)
 {
     private static readonly Dictionary<string, PickupRow[]> stock = Pickup.All.GroupBy(p => p.Station.Id)
         .ToDictionary(group => group.Key, group => group.ToArray());
     private int index;
     public StationRow Station { get; } = station;
-    public PickupRow Item { get; private set; } = Offer(station, 0);
+    public PickupRow Item { get; private set; } = Offer(station, 0, hearts);
     public float Wait { get; private set; } = station.Delay;
 
-    public static PickupRow Offer(StationRow station, int index)
+    public static PickupRow Offer(StationRow station, int index, int hearts)
     {
         var choices = stock[station.Id];
-        return choices[station.Choice == 0 ? index % choices.Length : station.Choice - 1];
+        var item = choices[station.Choice == 0 ? index % choices.Length : station.Choice - 1];
+        // No injured runner survives a one-heart hit. Keep the other seeded slots in place.
+        return hearts == 1 && item == Pickup.Patch ? Pickup.Relay : item;
     }
 
     public static string Label(StationRow station, int choice) =>
@@ -31,7 +33,7 @@ internal sealed class Drop(StationRow station)
     public void Start(int first)
     {
         index = first;
-        Item = Offer(Station, index);
+        Item = Offer(Station, index, hearts);
         Wait = Station.Delay;
     }
 
@@ -44,7 +46,7 @@ internal sealed class Drop(StationRow station)
 
     public void Taken()
     {
-        Item = Offer(Station, ++index);
+        Item = Offer(Station, ++index, hearts);
         Wait = Station.Respawn;
     }
 }

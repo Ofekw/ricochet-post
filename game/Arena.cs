@@ -118,11 +118,15 @@ public sealed class Arena
             nameof(Station.Crate) => Landing.WestEnd,
             nameof(Station.Power) => Landing.EastEnd,
             nameof(Station.Rack) => Landing.WestCatch,
+            nameof(Station.Ward) => Landing.EastCatch,
             _ => null
         };
         if (platform is { } ledge)
         {
-            float x = ledge.X + ledge.Width * (ledge.X < Size.X / 2 ? 2 : 1) / 3f;
+            // Trade starts sit one radius from these edges. Leave four cells to either drop, beyond max reach.
+            bool fromLeft = ledge == Landing.WestCatch || ledge == Landing.EastEnd;
+            float inset = Motion.Arena.Radius + 4 * TerrainGrid.Cell;
+            float x = ledge.X + (fromLeft ? inset : ledge.Width - inset);
             return Origin + new Vector2(x, ledge.Y - 32);
         }
         var point = FindSpawn(pickup.SpawnKind, 0);

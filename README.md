@@ -53,7 +53,17 @@ A Fuse charge plants on contact and the ring counts down for 0.45 seconds. Dash 
 
 Hold fire to lob a Cluster and release to split it into five shards. If you dash into the lob, keep fire held to take over the split. Let go to send the shards back. A lob that hits terrain splits on impact.
 
-The right runway holds **Relay**: for five seconds, the dash refills twice as fast. Return a shot while Relay is active and you can dash again as soon as that dash ends.
+The right runway cycles through powers. Set **Right power-up** in **Runway drops** to practice one. The ring beside your tag counts down the five seconds left on a timed power. Taking another timed power or the shield replaces it.
+
+| First power on Cycle | Effect |
+|---|---|
+| `0000` Relay | Dash recharges twice as fast. Return a shot while you have Relay to dash again as soon as the current dash ends, even if Relay expires first. |
+| `0001` Rush | Hold fire for a shorter wait between shots. |
+| `0002` Patch | Walk over it while hurt to restore up to two hearts without losing a timed power. A one-heart match offers Relay instead. |
+| `0003` Vest | The two plates stop two damage in total. Bank shots and returns go through without spending a plate. |
+| `0004` Veil | Break your rival's auto-aim until you fire, dash or take a hit. They can still aim manually. |
+
+Dig through the right deck to reach the upper-right ward. **Tide** blocks one hit and launches you upward. **Ember** blocks a hit and fires three shots where you're aiming. **Arc** sends an incoming shot back without spending a dash. A ward shares the power timer and replaces your previous power. Choose **Upper right ward** in **Shaft drops** to fix the drop.
 
 Take your rival's last life to score. Terrain damage lasts between lives, then the arena rebuilds for the next point. A simultaneous last-life knockout scores nothing: replay on the roof, then on split steel ledges across the screen edge if you tie again. Players swap ends after each scored point, even across rematches.
 

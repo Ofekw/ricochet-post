@@ -8,6 +8,22 @@ namespace RicochetPost;
 
 internal sealed partial class MatchView
 {
+    private readonly Dictionary<Player, (int Health, int Restored, float Born)> health = [];
+
+    private void TrackHealth(Player player, bool collecting = false)
+    {
+        int previous = health.GetValueOrDefault(player).Health;
+        if (previous == player.Health) return;
+        int restored = collecting && previous > 0 ? Math.Max(0, player.Health - previous) : 0;
+        health[player] = (player.Health, restored, clock);
+    }
+
+    private int Restored(Player player)
+    {
+        var change = health.GetValueOrDefault(player);
+        return clock - change.Born < 0.36f ? change.Restored : 0;
+    }
+
     private void SeatStamp(Player player, float x, float y)
     {
         var tint = GetColor(player.Seat.Tint);
@@ -35,7 +51,7 @@ internal sealed partial class MatchView
         {
             // Keep the outer edges clear for damage marks, including during a dash over a seam.
             float split = MathF.CopySign(Math.Max(51, gap.X / 2), game.Two.Position.X - game.One.Position.X);
-            float margin = 90 + Math.Abs(split);
+            float margin = 98 + Math.Abs(split);
             float middle = Math.Clamp((a.X + b.X) / 2, margin, Size.Width - margin);
             a.X = middle - split;
             b.X = middle + split;
@@ -78,21 +94,49 @@ internal sealed partial class MatchView
         float charge = 1 - player.DashCooldown / player.DashRules.Cooldown;
         Strip(x - 44, y + 18, 80, 6, 1, Fade(Paper, 0.2f));
         Strip(x - 44, y + 18, 80 * charge, 6, 1, ready ? Gold : tint);
+        float hurt = 0;
         for (int i = sparks.Count - 1; i >= 0; i--)
         {
             var spark = sparks[i];
             if (spark.Player != player || spark.Kind != ImpactKind.Hit) continue;
-            // A hit can land during a successful return. Keep the lost heart off the shot path.
-            float side = player == game.One ? -68 : 68;
-            if (Math.Abs(y - other.Y) < 64) side = MathF.CopySign(68, x - other.X);
-            if (x + side < 22 || x + side > Size.Width - 22) side = -side;
-            int hx = (int)(x + side), hy = (int)(y - 17 * (clock - spark.Born) / Size.Trail);
+            hurt = 1 - (clock - spark.Born) / Size.Trail;
+            break;
+        }
+
+        float side = player == game.One ? -72 : 72;
+        if (Math.Abs(y - other.Y) < 64) side = MathF.CopySign(72, x - other.X);
+        if (x + side < 25 || x + side > Size.Width - 25) side = -side;
+        var mark = at + Vector2.UnitX * side;
+        if (Restored(player) > 0)
+        {
+            Heart((int)mark.X, (int)y, 7, Ink);
+            Heart((int)mark.X, (int)y, 6, Bonus);
+            PickupGlyph(Pickup.Patch.Id, mark - Vector2.UnitY * 3, 12, Ink);
+        }
+        else if (hurt > 0)
+        {
+            int hx = (int)mark.X, hy = (int)(y - 17 * (1 - hurt));
             Heart(hx, hy, 6, Ink);
             Heart(hx, hy, 5, Paper);
             DrawLineEx(new(hx + 2, hy - 12), new(hx - 3, hy), 5, Ink);
             DrawLineEx(new(hx - 5, hy), new(hx + 4, hy), 5, Ink);
             DrawLineEx(new(hx + 3, hy), new(hx - 3, hy + 15), 5, Ink);
-            break;
+        }
+        else if (player.Power is { } power) PowerSeal(mark, player, power);
+    }
+
+    private static void PowerSeal(Vector2 at, Player player, PickupRow power)
+    {
+        float remaining = player.PowerTime / player.PowerDuration;
+        DrawCircleV(at, 25, Ink);
+        DrawRing(at, 18, 23, -90, 270, 32, Fade(Paper, 0.2f));
+        DrawRing(at, 18, 23, -90, -90 + 360 * remaining, 32, Bonus);
+        PickupGlyph(power.Id, at, 15, Paper);
+        for (int i = 0; i < player.Armor; i++)
+        {
+            float x = at.X - 19 + 19 * i;
+            Strip(x - 2, at.Y + 17, 21, 11, 3, Ink);
+            Strip(x, at.Y + 19, 16, 7, 2, Paper);
         }
     }
 
@@ -112,6 +156,8 @@ internal sealed partial class MatchView
 
     private void Vitals(Player player, int direction)
     {
+        TrackHealth(player);
+        int restored = Restored(player);
         int edge = direction > 0 ? 0 : Size.Width;
         int X(int inset) => edge + inset * direction;
         var tint = GetColor(player.Seat.Tint);
@@ -126,7 +172,9 @@ internal sealed partial class MatchView
         {
             int x = X(84 + pitch / 2 + i % columns * pitch);
             int y = hearts > 6 ? 21 + i / columns * 33 : 38;
-            Heart(x, y, hearts > 6 ? 4 : 5, i < player.Health ? tint : Fade(Paper, 0.2f));
+            bool patched = i < player.Health && i >= player.Health - restored;
+            Heart(x, y, hearts > 6 ? 4 : 5, patched ? Bonus : i < player.Health ? tint : Fade(Paper, 0.2f));
+            if (patched) PickupGlyph(Pickup.Patch.Id, new(x, y - 2), hearts > 6 ? 8 : 10, Ink);
         }
         if (game.Round.Lives > 1)
         {

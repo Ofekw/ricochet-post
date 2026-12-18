@@ -31,7 +31,8 @@
     "Shield": { "SpawnKind": 14, "Delay": 0, "Respawn": 11, "Choice": 0 },
     "Crate": { "SpawnKind": 0, "Delay": 0, "Respawn": 6, "Choice": 0 },
     "Power": { "SpawnKind": 0, "Delay": 0, "Respawn": 9, "Choice": 0 },
-    "Rack": { "SpawnKind": 0, "Delay": 0, "Respawn": 7, "Choice": 0 }
+    "Rack": { "SpawnKind": 0, "Delay": 0, "Respawn": 7, "Choice": 0 },
+    "Ward": { "SpawnKind": 0, "Delay": 0, "Respawn": 9, "Choice": 0 }
   },
   "Pickup": {
     "Ammo": { "Name": "BOUNCER", "Icon": "Ammo", "Station": "Ammo", "Size": 2.5, "Rounds": 0 },
@@ -44,7 +45,14 @@
     "Drill": { "Name": "DRILL", "Icon": "Bolt", "Station": "Crate", "Size": 3, "Rounds": 4 },
     "Fuse": { "Name": "FUSE", "Icon": "Ball", "Station": "Rack", "Size": 2.6, "Rounds": 3 },
     "Cluster": { "Name": "CLUSTER", "Icon": "Ammo", "Station": "Rack", "Size": 2.5, "Rounds": 3 },
-    "Relay": { "Name": "RELAY", "Icon": "Bubble", "Station": "Power", "Size": 3, "Rounds": 0 }
+    "Relay": { "Name": "RELAY", "Icon": "Bubble", "Station": "Power", "Size": 3, "Rounds": 0 },
+    "Rush": { "Name": "RUSH", "Icon": "Bolt", "Station": "Power", "Size": 3, "Rounds": 0 },
+    "Patch": { "Name": "PATCH", "Icon": "Water", "Station": "Power", "Size": 1.15, "Rounds": 0 },
+    "Vest": { "Name": "VEST", "Icon": "Ammo", "Station": "Power", "Size": 2.5, "Rounds": 0 },
+    "Veil": { "Name": "VEIL", "Icon": "Bubble", "Station": "Power", "Size": 2.6, "Rounds": 0 },
+    "Tide": { "Name": "TIDE", "Icon": "Water", "Station": "Ward", "Size": 1.15, "Rounds": 0 },
+    "Ember": { "Name": "EMBER", "Icon": "Ball", "Station": "Ward", "Size": 2.6, "Rounds": 0 },
+    "Arc": { "Name": "ARC", "Icon": "Bolt", "Station": "Ward", "Size": 3, "Rounds": 0 }
   },
   "Rules": {
     "Duel": { "Stage": "Arena", "Target": 5, "Lives": 1, "Hearts": 4, "Respawn": 0.8, "Protection": 1, "Countdown": 1.65, "Restart": 0.93, "Break": 0.95, "HitGrace": 0.27, "Kick": 150, "BaseWeapon": "Blaster", "BonusWeapon": "Bouncer", "Arsenal": 0, "StartingAmmo": 0, "Ammo": 6, "TradeAmmo": 1, "ShieldTime": 3.5, "PowerTime": 5, "PickupReach": 41 }

@@ -114,10 +114,14 @@ internal sealed partial class MatchView
                 Stroke(0, -9, 0, 9, 6);
                 break;
             case "Vest":
-                Stroke(-5, -8, -5, 0, 4);
-                Stroke(5, -8, 5, 0, 4);
-                Stroke(-7, -0.5f, 7, -0.5f, 6);
-                Stroke(-6, 6, 6, 6, 3.5f);
+                ReadOnlySpan<Vector2> plate =
+                [
+                    P(-4, -8), P(-9, -5), P(-10, 0), P(-6, 0), P(-4, 7), P(0, 9),
+                    P(4, 7), P(6, 0), P(10, 0), P(9, -5), P(4, -8)
+                ];
+                var collar = P(0, -2);
+                for (int i = 1; i < plate.Length; i++)
+                    DrawTriangle(collar, plate[i - 1], plate[i], tint);
                 break;
             case "Veil":
                 DrawCircleSector(P(0, -2), 7 * u, 180, 360, 16, tint);
