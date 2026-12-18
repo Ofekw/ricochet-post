@@ -7,9 +7,10 @@ internal sealed class CpuDriver(Arena arena, CpuRow profile)
     public CpuRow Profile => profile;
     private readonly Random random = new(arena.Seed);
     private Controls input;
-    private Vector2 lastSeen;
-    private float elapsed, nextTurn, nextStrafe, lastHit;
+    private Vector2 lastSeen, foothold;
+    private float elapsed, nextTurn, nextStrafe, lastHit, lastProgress;
     private int strafe, previousHealth;
+    private bool backingOut;
 
     public void Reset()
     {
@@ -30,15 +31,28 @@ internal sealed class CpuDriver(Arena arena, CpuRow profile)
         if (!target.Concealed) lastSeen = target.Position;
         var gap = Arena.Delta(self.Position, lastSeen);
         var aim = target.Concealed ? self.Aim : Lead(self, target);
+        if (!chase || backingOut || input.Move == 0 ||
+            Arena.Delta(foothold, self.Position).Length() >= self.Movement.Radius)
+        {
+            foothold = self.Position;
+            lastProgress = elapsed;
+        }
         if (elapsed >= nextStrafe)
         {
-            strafe = random.Next(2) == 0 ? -1 : 1;
+            // A low ceiling can trap a jumping fighter in the same corner. Walk out for one strafe.
+            backingOut = self.Grounded && elapsed - lastProgress >= 1;
+            strafe = backingOut ? -Math.Sign(input.Move) : random.Next(2) == 0 ? -1 : 1;
             nextStrafe = elapsed + 0.35f + random.NextSingle() * 0.55f;
         }
         float move = Math.Abs(gap.X) > 380 ? Math.Sign(gap.X) : strafe;
         bool climb = gap.Y < -80;
         bool sameLevel = Math.Abs(gap.Y) <= 55;
-        if (chase)
+        if (chase && backingOut)
+        {
+            move = strafe;
+            climb = false;
+        }
+        else if (chase)
         {
             // Standing directly above a rival is a trap if there's a platform between us.
             if (sameLevel) move = Math.Abs(gap.X) > 55 ? Math.Sign(gap.X) : 0;

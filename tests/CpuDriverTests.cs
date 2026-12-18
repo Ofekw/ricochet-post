@@ -19,6 +19,22 @@ public class CpuDriverTests
     }
 
     [Fact]
+    public void AShortRangeChaseCanBackOutFromUnderTheCatch()
+    {
+        arena.SelectMap(460);
+        var duel = Start(new GameSettings
+        {
+            [Dial.Target] = 1,
+            [Dial.Loadout] = (int)Loadout.FurnaceOnly
+        }, Cpu.Cracked, Fighter.Jazz);
+
+        for (int i = 0; i < 30 * Motion.Arena.TickHz && duel.Phase != Phase.Won; i++)
+            duel.Tick(default, default);
+
+        Assert.Same(duel.Two, duel.Winner);
+    }
+
+    [Fact]
     public void AFullHealthPatchDoesNotDivertCrackedFromItsOpening()
     {
         arena.SelectMap(2);
