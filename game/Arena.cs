@@ -26,6 +26,51 @@ public sealed class Arena
         return delta - Size * Vector2.Round(delta / Size);
     }
 
+    internal Vector2 ShotPath(Vector2 from, Vector2 to, WeaponRow weapon)
+    {
+        var path = OpenRoute(from, to, weapon);
+        if (weapon.Gravity == 0 || path.X == 0) return path;
+
+        // Keep the normal bank angle if it lands inside the fighter. For slow shots,
+        // raising the arc adds enough flight time to require another drop estimate.
+        float low = 0, high = path.Length();
+        float flight = high / weapon.Speed;
+        float lift = Math.Min(high, 0.5f * weapon.Gravity * flight * flight);
+        while (high - low > 1)
+        {
+            float distance = (path - Vector2.UnitY * lift).Length();
+            flight = Math.Max(0, (distance - Shot.StartOffset(weapon)) / weapon.Speed);
+            float drop = 0.5f * weapon.Gravity * flight * (flight + Duel.Step);
+            if (Math.Abs(drop - lift) <= Motion.Arena.Radius / 2) break;
+            if (lift < drop) low = lift;
+            else high = lift;
+            lift = (low + high) / 2;
+        }
+        path.Y -= lift;
+        return path;
+    }
+
+    private Vector2 OpenRoute(Vector2 from, Vector2 to, WeaponRow weapon)
+    {
+        var direct = Delta(from, to);
+        if (!Ground.CrossesSteel(from, direct, weapon.Radius)) return direct;
+        var across = direct.X - MathF.CopySign(Size.X, direct.X);
+        var through = direct.Y - MathF.CopySign(Size.Y, direct.Y);
+        Vector2 best = direct;
+        float reach = weapon.Speed * weapon.Lifetime;
+        void TryRoute(Vector2 route)
+        {
+            float length = route.Length();
+            if (length > reach || Ground.CrossesSteel(from, route, weapon.Radius)) return;
+            best = route;
+            reach = length;
+        }
+        TryRoute(new(direct.X, through));
+        TryRoute(new(across, direct.Y));
+        TryRoute(new(across, through));
+        return best;
+    }
+
     public required Color SkyTop { get; init; }
     public required Color SkyBottom { get; init; }
     public required string Texture { get; init; }
@@ -55,6 +100,12 @@ public sealed class Arena
     {
         var point = FindSpawn(0, roof ? seat.RoofSpawn : seat.Spawn);
         if (Seed == 0) return point;
+        if (!roof)
+        {
+            // Center the original pair on the new drop, keeping Soldat's opening distance.
+            float mid = (FindSpawn(0, Seat.One.Spawn).X + FindSpawn(0, Seat.Two.Spawn).X) / 2;
+            point.X += Rules.Duel.Stage.CenterX - mid;
+        }
         int platform = roof ? (point.X < Rules.Duel.Stage.CenterX ? Ground.WestRoof : Ground.EastRoof)
             : Passage.Runway.Offset + Passage.Runway.Span;
         return point with { Y = Origin.Y + platform - Motion.Arena.Radius - 2 };
@@ -63,8 +114,22 @@ public sealed class Arena
     public Vector2 Bonus(PickupRow pickup)
     {
         var point = FindSpawn(pickup.SpawnKind, 0);
-        if (Seed == 0 || pickup != Pickup.Ammo) return point;
-        return point with { Y = Origin.Y + Ground.BonusPlatform - 32 };
+        if (Seed == 0) return point;
+        return new(Rules.Duel.Stage.CenterX, pickup == Pickup.Ammo ? Origin.Y + Ground.BonusPlatform - 32 : point.Y);
+    }
+
+    internal Vector2 PointStart(SeatRow seat, int trades)
+    {
+        if (trades < 2) return Start(seat, roof: trades == 1);
+        // After two trades, duel across the seam on steel so neither fighter drops
+        // behind a catch platform. Vary the direction to share Arena 3's shorter tunnel.
+        bool highWest = (Seed + trades) % 2 == 0;
+        var ledge = seat == Seat.One
+            ? (highWest ? Landing.WestCatch : Landing.EastCatch)
+            : (highWest ? Landing.EastEnd : Landing.WestEnd);
+        float radius = Motion.Arena.Radius;
+        float x = highWest ? ledge.X + radius : ledge.X + ledge.Width - radius;
+        return Origin + new Vector2(x, ledge.Y - radius - 2);
     }
 
     private Vector2 FindSpawn(int kind, int index)

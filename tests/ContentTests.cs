@@ -75,7 +75,13 @@ public class ContentTests
             {
                 var start = map.Start(seat, roof);
                 Assert.False(map.Contact(start, Motion.Arena.Radius, false, out _), $"Blocked spawn {start} on {seed}.");
-                Assert.True(map.Contact(start + new Vector2(0, 12), Motion.Arena.Radius, false, out _));
+                var feet = start + new Vector2(0, 12);
+                Assert.True(map.Contact(feet, Motion.Arena.Radius, false, out var support));
+                if (roof)
+                {
+                    float ledge = feet.Y + Motion.Arena.Radius - support.Depth - Arena.Origin.Y;
+                    Assert.InRange(ledge, Generator.Remix.HighRoof, Generator.Remix.LowRoof);
+                }
             }
             foreach (var pickup in Pickup.All)
                 Assert.False(map.Contact(map.Bonus(pickup), 18, false, out _), $"Buried {pickup.Name} on {seed}.");

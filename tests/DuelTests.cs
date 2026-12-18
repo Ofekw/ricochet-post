@@ -7,9 +7,10 @@ public class DuelTests
 {
     private readonly Arena arena = Arena.Load(GameFiles.Open([]));
 
-    private Duel Start()
+    private Duel Start(GameSettings? settings = null)
     {
         var duel = new Duel(arena);
+        if (settings != null) duel.Configure(settings);
         duel.Tick(new(Fire: true), new(Fire: true));
         for (int i = 0; i < 3 * Motion.Arena.TickHz && duel.Phase == Phase.Countdown; i++)
             duel.Tick(default, default);
@@ -108,6 +109,35 @@ public class DuelTests
     }
 
     [Fact]
+    public void AutoAimAccountsForBouncerDropOnBothOpeningLanes()
+    {
+        foreach (int seed in new[] { 0, 913 })
+        {
+            arena.SelectMap(seed);
+            var game = new Duel(arena);
+            game.Configure(new GameSettings { [Dial.Loadout] = (int)Loadout.BouncerOnly, [Dial.Target] = 1 });
+            game.Tick(new(Fire: true), new(Fire: true));
+            for (int i = 0; i < Motion.Arena.TickHz * 10 && game.Phase != Phase.Won; i++)
+                game.Tick(new(Fire: true), default);
+            Assert.Same(game.One, game.Winner);
+            Assert.Equal(Weapon.Bouncer, game.Finisher?.Weapon);
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 560, 500)]
+    [InlineData(42, 760, 1000)]
+    public void AutoAimCanLandASlowArcingShotAcrossTheOpeningLane(int seed, int speed, int drop)
+    {
+        arena.SelectMap(seed);
+        var game = Start(new GameSettings { [Dial.BlasterSpeed] = speed, [Dial.BlasterGravity] = drop });
+        game.Tick(new(Fire: true), default);
+        for (int i = 0; i < 2 * Motion.Arena.TickHz && game.Shots.Count > 0; i++)
+            game.Tick(default, default);
+        Assert.Equal(game.Round.Hearts - game.Round.BaseWeapon.Damage, game.Two.Health);
+    }
+
+    [Fact]
     public void ATimedDashReturnsTheIncomingShotAndCannotBeSpammed()
     {
         var game = Start();
@@ -172,6 +202,24 @@ public class DuelTests
         Assert.True(game.One.Grounded && laps <= 1, $"No stable landing: {laps} laps, last position {game.One.Position}.");
     }
 
+    [Theory]
+    [InlineData(Loadout.BlasterOnly)]
+    [InlineData(Loadout.BouncerOnly)]
+    public void TheSmallestDigSettingChipsTheRunwayAndZeroLeavesItIntact(Loadout loadout)
+    {
+        arena.SelectMap(1);
+        var hole = loadout == Loadout.BlasterOnly ? Dial.BlasterHole : Dial.BouncerHole;
+        foreach (float radius in new[] { 0, hole.Step })
+        {
+            var game = Start(new GameSettings { [Dial.Loadout] = (int)loadout, [hole] = radius });
+            var tile = game.One.Position + Vector2.UnitY * (Motion.Arena.Radius + 5);
+            Assert.True(arena.Contact(tile, 1, false, out _));
+            game.Tick(new(Aim: Vector2.UnitY, Fire: true), default);
+            for (int i = 0; i < 8; i++) game.Tick(default, default);
+            Assert.Equal(radius == 0, arena.Contact(tile, 1, false, out _));
+        }
+    }
+
     [Fact]
     public void LoadoutAndPickupTimingBelongToTheCurrentMatchOnly()
     {
@@ -181,8 +229,7 @@ public class DuelTests
             [Dial.Loadout] = (int)Loadout.BouncerOnly,
             [Dial.BouncerSpeed] = 625,
             [Dial.ShieldDelay] = 1,
-            [Dial.ShieldRate] = 2,
-            [Dial.AmmoRate] = 0
+            [Dial.ShieldRate] = 2
         };
         game.Configure(settings);
         game.Tick(new(Fire: true), new(Fire: true));
@@ -205,6 +252,55 @@ public class DuelTests
         other.Tick(new(Fire: true), default);
         Assert.Equal(Weapon.Blaster, Assert.Single(other.Shots).Weapon);
         Assert.True(other.Available(Pickup.Ammo));
+    }
+
+    [Fact]
+    public void SoloTakesOnlyOneReadyPressAndEachCpuCanScoreOnBothMaps()
+    {
+        foreach (var difficulty in Cpu.All)
+        foreach (var fighter in Fighter.All)
+        foreach (int seed in new[] { 0, 1, 26, 42, 913, 9999 })
+        {
+            arena.SelectMap(seed);
+            var game = new Duel(arena);
+            game.Configure(new GameSettings { [Dial.Target] = 1 }, difficulty, fighter);
+            game.Tick(new(Fire: true), default);
+            Assert.Equal(Phase.Countdown, game.Phase);
+            Assert.Equal(fighter, game.Two.Character);
+            bool moved = false;
+            for (int i = 0; i < 30 * Motion.Arena.TickHz && game.Phase != Phase.Won; i++)
+            {
+                game.Tick(default, new(Back: true));
+                moved |= Math.Abs(game.Two.Velocity.X) > 100;
+            }
+            Assert.True(moved && game.Winner == game.Two,
+                $"{difficulty.Name} {fighter.Name} on {seed}: {game.One.Health} HP left at {game.One.Position}, CPU at {game.Two.Position}");
+        }
+    }
+
+    [Fact]
+    public void CpuCanFinishAPointWithoutDiggingThroughCover()
+    {
+        var settings = new GameSettings
+        {
+            [Dial.Target] = 1,
+            [Dial.Loadout] = (int)Loadout.BlasterOnly,
+            [Dial.BlasterHole] = 0,
+            [Dial.ShieldRate] = 0
+        };
+        foreach (int seed in new[] { 913, 0, 4, 24, 43 })
+        foreach (var difficulty in Cpu.All)
+        foreach (var fighter in Fighter.All)
+        {
+            arena.SelectMap(seed);
+            var game = new Duel(arena);
+            game.Configure(settings, difficulty, fighter);
+            game.Tick(new(Fire: true), default);
+            for (int i = 0; i < 30 * Motion.Arena.TickHz && game.Phase != Phase.Won; i++)
+                game.Tick(default, default);
+            Assert.True(game.Winner == game.Two,
+                $"{difficulty.Name} {fighter.Name} stalled on {seed} at {game.Two.Position}, facing {game.One.Position}.");
+        }
     }
 
     [Fact]
@@ -289,6 +385,23 @@ public class DuelTests
     }
 
     [Fact]
+    public void MirroredOpeningsCanEscapeRepeatedRoofTradesAndSteelCover()
+    {
+        var fire = new Controls(Fire: true);
+        var winners = new HashSet<SeatRow>();
+        foreach (int seed in new[] { 2, 11, 810, 1578, 3181, 3422, 3670, 5215 })
+        {
+            arena.SelectMap(seed);
+            var game = new Duel(arena);
+            for (int i = 0; i < 20 * Motion.Arena.TickHz && game.Winner == null; i++)
+                game.Tick(fire, fire);
+            Assert.True(game.Winner != null, $"Both players are still tied on seed {seed}.");
+            winners.Add(game.Winner.Seat);
+        }
+        Assert.Equal(2, winners.Count);
+    }
+
+    [Fact]
     public void PausingFreezesTheLiveRoundAndReturningToPicksUnpausesTheNextOne()
     {
         var game = Start();
@@ -311,6 +424,46 @@ public class DuelTests
         Assert.Equal(Phase.Countdown, game.Phase);
         Assert.False(game.Paused);
         Assert.Empty(game.Shots);
+    }
+
+    [Fact]
+    public void BothSidesCanReachTheShieldAtTheSamePaceInGeneratedArenas()
+    {
+        int Arrival(bool fromLeft)
+        {
+            var game = Start();
+            var x = arena.Bonus(Pickup.Shield).X;
+            for (int tick = 0; tick < Motion.Arena.TickHz * 2; tick++)
+            {
+                game.Tick(new(Move: fromLeft && game.One.Position.X < x - 30 ? 1 : 0),
+                    new(Move: !fromLeft && game.Two.Position.X > x + 30 ? -1 : 0));
+                if ((fromLeft ? game.One : game.Two).Shield > 0) return tick;
+            }
+            throw new InvalidOperationException($"Unreachable shield from {(fromLeft ? "left" : "right")} on {arena.Seed}.");
+        }
+        foreach (int seed in new[] { 741, 6411, 36, 913, 9999 })
+        {
+            arena.SelectMap(seed);
+            Assert.InRange(Math.Abs(Arrival(true) - Arrival(false)), 0, 2);
+        }
+    }
+
+    [Fact]
+    public void AShieldCannotRefreshForeverUnderAnIdlePlayer()
+    {
+        arena.SelectMap(9999);
+        var game = new Duel(arena);
+        game.Configure(new GameSettings { [Dial.ShieldRate] = 1 });
+        game.Tick(new(Fire: true), new(Fire: true));
+        for (int i = 0; i < Motion.Arena.TickHz * 5 && game.One.Shield == 0; i++)
+            game.Tick(new(Move: game.One.Position.X < 12 ? 1 : 0), default);
+        Assert.True(game.One.Shield > 0);
+        for (int i = 0; i < Motion.Arena.TickHz * 5; i++) game.Tick(default, default);
+        Assert.True(game.Available(Pickup.Shield));
+        Assert.Equal(0, game.One.Shield);
+        for (int i = 0; i < Motion.Arena.TickHz * 3 && game.Two.Shield == 0; i++)
+            game.Tick(default, new(Move: game.Two.Position.X > 80 ? -1 : 0));
+        Assert.True(game.Two.Shield > 0, "A camper must not block a fresh pickup by their rival.");
     }
 
     [Fact]

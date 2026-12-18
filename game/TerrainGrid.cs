@@ -70,7 +70,11 @@ internal sealed class TerrainGrid
 
         int left = Roll(spec.HighRoof, spec.LowRoof);
         int right = Roll(spec.HighRoof, spec.LowRoof);
-        if (right == left) right += left == spec.LowRoof / Cell ? -2 : 2;
+        if (right == left)
+        {
+            int lowest = spec.LowRoof / Cell;
+            right = left == lowest ? left - 2 : Math.Min(left + 2, lowest);
+        }
         WestRoof = left * Cell;
         EastRoof = right * Cell;
         BonusPlatform = Roll(spec.HighRoof - 2 * Cell, spec.LowRoof) * Cell;
@@ -95,7 +99,12 @@ internal sealed class TerrainGrid
             if (random.Next(2) == 0) Shelf(inset, inset + random.Next(3, 7), deck + 5, 1);
         }
         if (random.Next(3) != 0)
-            Fill(mid - 2, BonusPlatform / Cell + 2, 4, random.Next(4, 8), Tile.Brick);
+        {
+            int top = BonusPlatform / Cell + 2;
+            int clearance = (int)MathF.Ceiling(2 * Motion.Arena.Radius / Cell);
+            int height = Math.Min(random.Next(4, 8), deck - clearance - top);
+            if (height > 0) Fill(mid - 2, top, 4, height, Tile.Brick);
+        }
     }
 
     private void SetTile(int x, int y, Tile type)
@@ -120,8 +129,23 @@ internal sealed class TerrainGrid
     private static int Mod(int index, int count) => (index % count + count) % count;
     public bool IsOpen(Vector2 at) => this[Mod(Column(at.X), Columns), Mod(Row(at.Y), Rows)] == Tile.Open;
 
+    public bool CrossesSteel(Vector2 from, Vector2 offset, float radius)
+    {
+        int steps = (int)MathF.Ceiling(offset.Length() / (Cell / 2f));
+        for (int i = 1; i < steps; i++)
+        {
+            var at = from + offset * ((float)i / steps);
+            for (int y = Row(at.Y - radius); y <= Row(at.Y + radius); y++)
+            for (int x = Column(at.X - radius); x <= Column(at.X + radius); x++)
+                if (this[Mod(x, Columns), Mod(y, Rows)] == Tile.Steel) return true;
+        }
+        return false;
+    }
+
     public void Dig(Vector2 at, float radius)
     {
+        // An impact on a tile boundary is half a cell from the center we test below.
+        radius = Math.Max(radius, Cell / 2f);
         // Keep the bottom of a tunnel wide enough to follow a shot through it.
         float clearance = Motion.Arena.Radius + Cell / 2f;
         for (int y = Row(at.Y - radius); y <= Row(at.Y + radius); y++)

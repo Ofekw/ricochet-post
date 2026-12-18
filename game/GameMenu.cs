@@ -1,0 +1,244 @@
+using static RicochetPost.Sheets;
+
+namespace RicochetPost;
+
+public enum MenuPage { Home, Cpu, Map, Fighters, Play, Pause, Finish, Settings, Rules, Reset, Help, Quit }
+public enum MenuKey { Up, Down, Left, Right, Accept, Back, Shuffle }
+
+public sealed class MenuItem(string name, string hint, Action press, Func<string>? value, Action<int>? adjust,
+    DialRow? dial = null, CategoryRow? group = null)
+{
+    public string Name => name;
+    public string Hint => hint;
+    public string Value => value?.Invoke() ?? "";
+    public bool Adjustable => adjust != null;
+    public DialRow? Dial => dial;
+    internal CategoryRow? Group => group;
+    internal void Press() => press();
+    internal void Adjust(int step) => adjust?.Invoke(step);
+}
+
+public sealed class GameMenu
+{
+    private readonly Arena arena;
+    private readonly Stack<(MenuPage Page, int Cursor)> history = [];
+    private readonly List<MenuItem> items = [];
+    private int digits;
+    private int seedIndex;
+    private Controls heldOne, heldTwo;
+    public Duel Match { get; }
+    public GameSettings Settings { get; } = new();
+    public MenuPage Page { get; private set; }
+    public IReadOnlyList<MenuItem> Items => items;
+    public int Cursor { get; private set; }
+    public MenuItem Selected => items[Cursor];
+    public CpuRow Difficulty { get; private set; } = Cpu.Easy;
+    public FighterRow Rival { get; private set; } = Seat.Two.First;
+    public CategoryRow Section { get; private set; } = Category.Match;
+    public bool Muted { get; set; }
+    public bool Fullscreen { get; set; }
+    public string MapName => arena.Seed == 0 ? Rules.Duel.Stage.Name : $"MIX {arena.Seed:0000}";
+    public bool ExitRequested { get; private set; }
+    public event Action? Click;
+
+    public GameMenu(Arena arena)
+    {
+        this.arena = arena;
+        Match = new Duel(arena);
+        Show(MenuPage.Home);
+    }
+
+    public void Navigate(MenuKey key, Controls one = default, Controls two = default)
+    {
+        bool wasPaused = Page == MenuPage.Pause;
+        digits = 0;
+        if (key == MenuKey.Shuffle)
+        {
+            if (Page is not (MenuPage.Map or MenuPage.Home or MenuPage.Cpu)) return;
+            Roll();
+        }
+        else if (key == MenuKey.Back)
+        {
+            switch (Page)
+            {
+                case MenuPage.Home: Open(MenuPage.Quit); break;
+                case MenuPage.Play: Pause(); break;
+                case MenuPage.Pause: Resume(); break;
+                case MenuPage.Fighters or MenuPage.Finish: Home(); break;
+                default: Back(); break;
+            }
+        }
+        else if (items.Count == 0) return;
+        else if (key is MenuKey.Up or MenuKey.Down)
+            Cursor = (Cursor + (key == MenuKey.Down ? 1 : -1) + items.Count) % items.Count;
+        else if (key == MenuKey.Accept) Selected.Press();
+        else if (Selected.Adjustable) Selected.Adjust(key == MenuKey.Right ? 1 : -1);
+        else return;
+        if (wasPaused && Page == MenuPage.Play) (heldOne, heldTwo) = (one, two);
+        Click?.Invoke();
+    }
+
+    public void Focus(int index)
+    {
+        if ((uint)index >= items.Count) throw new ArgumentOutOfRangeException(nameof(index));
+        if (Cursor == index) return;
+        digits = 0;
+        Cursor = index;
+    }
+
+    public void TypeDigit(int digit)
+    {
+        if (digit is < 0 or > 9) throw new ArgumentOutOfRangeException(nameof(digit));
+        if (Page != MenuPage.Map) return;
+        Cursor = seedIndex;
+        arena.SelectMap(digits == 0 ? digit : arena.Seed * 10 + digit);
+        digits = (digits + 1) % 4;
+        Click?.Invoke();
+    }
+
+    private void Roll()
+    {
+        int max = Generator.Remix.MaxSeed;
+        int next = Random.Shared.Next(1, max + 1);
+        arena.SelectMap(next == arena.Seed ? next % max + 1 : next);
+    }
+
+    private void StepSeed(int step)
+    {
+        int count = Generator.Remix.MaxSeed + 1;
+        arena.SelectMap((arena.Seed + step + count) % count);
+    }
+
+    public void Tick(Controls one, Controls two)
+    {
+        if (Page is not (MenuPage.Play or MenuPage.Fighters)) return;
+        Match.Tick(AfterMenu(one, ref heldOne), AfterMenu(two, ref heldTwo));
+        if (Match.Phase == Phase.Won) Show(MenuPage.Finish);
+        else if (Page == MenuPage.Fighters && Match.Phase != Phase.Select) Show(MenuPage.Play);
+    }
+
+    // Only suppress the button that closed the menu, and only until its first release.
+    private static Controls AfterMenu(Controls input, ref Controls held)
+    {
+        if (held == default) return input;
+        held = new(Jump: held.Jump && input.Jump, Fire: held.Fire && input.Fire, Dash: held.Dash && input.Dash);
+        return input with { Jump = input.Jump && !held.Jump, Fire = input.Fire && !held.Fire, Dash = input.Dash && !held.Dash };
+    }
+
+    public void Pause()
+    {
+        if (Page != MenuPage.Play) return;
+        Match.SetPaused(true);
+        Show(MenuPage.Pause);
+    }
+
+    private void Resume()
+    {
+        Match.SetPaused(false);
+        Show(MenuPage.Play);
+    }
+
+    private void Home()
+    {
+        Match.ChooseAgain(resetSides: true);
+        history.Clear();
+        Show(MenuPage.Home);
+    }
+
+    private void Start(CpuRow? cpu, bool rematch = false)
+    {
+        heldOne = heldTwo = default;
+        history.Clear();
+        Match.Configure(Settings, cpu, cpu == null ? null : Rival);
+        Show(MenuPage.Fighters);
+        if (rematch) Tick(new(Fire: true), new(Fire: true));
+    }
+
+    private void Open(MenuPage page, int index = 0)
+    {
+        history.Push((Page, Cursor));
+        Show(page, index);
+    }
+
+    private void Back()
+    {
+        var previous = history.Pop();
+        Show(previous.Page, previous.Cursor);
+    }
+
+    private void Show(MenuPage page, int index = 0)
+    {
+        Page = page;
+        Cursor = index;
+        items.Clear();
+        void Add(ChoiceRow row, Action press, Func<string>? value = null, Action<int>? adjust = null) =>
+            items.Add(new(row.Name, row.Hint, press, value, adjust));
+        switch (page)
+        {
+            case MenuPage.Home:
+                Add(Choice.Solo, () => Open(MenuPage.Cpu, Array.IndexOf(Cpu.All, Difficulty)), () => Difficulty.Name);
+                Add(Choice.Local, () => Start(null));
+                Add(Choice.Layout, () => Open(MenuPage.Map), () => MapName, StepSeed);
+                Add(Choice.Settings, () => Open(MenuPage.Settings));
+                Add(Choice.Controls, () => Open(MenuPage.Help));
+                Add(Choice.Quit, () => Open(MenuPage.Quit));
+                break;
+            case MenuPage.Cpu:
+                foreach (var level in Cpu.All)
+                    items.Add(new(level.Name, level.Hint, () => { Difficulty = level; Start(level); }, null, null));
+                void Cycle(int step) => Rival = Fighter.All[(Array.IndexOf(Fighter.All, Rival) + step + Fighter.All.Length) % Fighter.All.Length];
+                Add(Choice.Rival, () => Cycle(1), () => Rival.Name, Cycle);
+                break;
+            case MenuPage.Map:
+                Add(Choice.Roll, Roll);
+                seedIndex = items.Count;
+                Add(Choice.Seed, Back, () => $"{arena.Seed:0000}", StepSeed);
+                Add(Choice.Original, () => arena.SelectMap(0));
+                Add(Choice.Done, Back);
+                break;
+            case MenuPage.Pause:
+            case MenuPage.Finish:
+                if (page == MenuPage.Pause) Add(Choice.Resume, Resume);
+                Add(page == MenuPage.Pause ? Choice.Restart : Choice.Rematch, () => Start(Match.Opponent, true));
+                if (page == MenuPage.Finish) Add(Choice.Shuffle, () => { Roll(); Start(Match.Opponent, true); });
+                Add(Choice.Picks, () => Start(Match.Opponent));
+                Add(Choice.Settings, () => Open(MenuPage.Settings));
+                if (page == MenuPage.Pause) Add(Choice.Controls, () => Open(MenuPage.Help));
+                Add(Choice.Home, Home);
+                break;
+            case MenuPage.Settings:
+                foreach (var group in Category.All)
+                {
+                    items.Add(new(group.Name, group.Hint, () =>
+                    {
+                        Section = group;
+                        Open(MenuPage.Rules);
+                    }, () =>
+                    {
+                        int n = Dial.All.Count(d => d.Group == group && Settings[d] != d.Initial);
+                        return n > 0 ? $"{n} changed" : "";
+                    }, null, group: group));
+                }
+                Add(Choice.Audio, () => Muted = !Muted, () => Muted ? "Off" : "On", step => Muted = step < 0);
+                Add(Choice.Window, () => Fullscreen = !Fullscreen, () => Fullscreen ? "On" : "Off", step => Fullscreen = step > 0);
+                Add(Choice.Reset, () => Open(MenuPage.Reset));
+                break;
+            case MenuPage.Rules:
+                foreach (var dial in Dial.All.Where(d => d.Group == Section))
+                    items.Add(new(dial.Label, dial.Hint, () => Settings[dial] = dial.Initial,
+                        () => GameSettings.Format(dial, Settings[dial]), step => Settings.Nudge(dial, step), dial));
+                break;
+            case MenuPage.Reset:
+                Add(Choice.Cancel, Back);
+                Add(Choice.Reset, () => { Settings.Reset(); Back(); });
+                break;
+            case MenuPage.Help:
+                Add(Choice.Done, Back);
+                break;
+            case MenuPage.Quit:
+                Add(Choice.Cancel, Back);
+                Add(Choice.Quit, () => ExitRequested = true);
+                break;
+        }
+    }
+}

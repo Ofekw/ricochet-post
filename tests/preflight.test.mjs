@@ -24,3 +24,30 @@ test('invalid passage, dash and roof replay settings cannot reach the game', () 
     assert.ok(issues.some(issue => issue.includes(path)), `${path} was not reported`);
   }
 });
+
+test('a typed seed, upper exit and generated lower shelves must fit the arena', () => {
+  const sheets = readSheets();
+  sheets.Generator.Remix.MaxSeed = 9000;
+  sheets.Generator.Remix.Floor = sheets.Passage.Runway.Offset;
+  sheets.Landing.WestCatch.Y = sheets.Stage.Arena.Cell;
+  sheets.Landing.Basin.Width -= sheets.Stage.Arena.Cell;
+  const issues = validate(sheets);
+  for (const path of ['Generator.Remix.MaxSeed', 'Generator.Remix.Floor', 'Landing.WestCatch', 'unprotected drop']) {
+    assert.ok(issues.some(issue => issue.includes(path)), `${path} was not reported`);
+  }
+});
+
+test('every reachable setting has a playable range and every category has controls', () => {
+  const sheets = readSheets();
+  sheets.Dial.Lives.Min = 0;
+  sheets.Dial.BouncerCarry.Max = 1.02;
+  sheets.Dial.DashLength.Max = 0.46;
+  sheets.Dial.Loadout.Max = 3;
+  sheets.Category.Empty = { Name: 'Empty', Hint: 'Nothing to select.' };
+  sheets.Weapon.Blaster.Crater = 0;
+  const issues = validate(sheets);
+  for (const path of ['Dial.Lives', 'Dial.BouncerCarry', 'Dial.DashLength', 'Dial.Loadout', 'Category.Empty']) {
+    assert.ok(issues.some(issue => issue.includes(path)), `${path} was not reported`);
+  }
+  assert.ok(!issues.some(issue => issue.includes('Crater')), 'zero must be a valid no-dig default');
+});

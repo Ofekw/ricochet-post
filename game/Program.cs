@@ -22,7 +22,7 @@ internal static class Program
             var files = GameFiles.Open(playtest ? args[2..] : args);
             var arena = Arena.Load(files);
             var bank = JazzBank.Load(files);
-            var game = new Duel(arena);
+            var menu = new GameMenu(arena);
 
             SetTraceLogLevel(TraceLogLevel.Warning);
             var flags = ConfigFlags.ResizableWindow;
@@ -35,10 +35,10 @@ internal static class Program
                 SetExitKey(KeyboardKey.Null);
                 SetWindowMinSize(screen.WindowWidth / 2, screen.WindowHeight / 2);
                 if (!playtest) SetTargetFPS(screen.FrameLimit);
-                using var audio = new MatchAudio(files, bank, game) { Muted = playtest };
-                using var view = new MatchView(arena, bank, game);
-                if (playtest) return Playtest(game, view, audio, args[1]);
-                Play(game, view, audio);
+                using var audio = new MatchAudio(files, bank, menu) { Muted = playtest };
+                using var view = new MatchView(arena, bank, menu);
+                if (playtest) return Playtest(menu, view, audio, args[1]);
+                Play(menu, view, audio);
                 return 0;
             }
             finally { CloseWindow(); }
@@ -52,51 +52,59 @@ internal static class Program
         }
     }
 
-    private static void Play(Duel game, MatchView view, MatchAudio audio)
+    private static void Play(GameMenu menu, MatchView view, MatchAudio audio)
     {
+        var game = menu.Match;
         var keys = Hotkey.Shared;
+        var navigation = new MenuInput();
         float remaining = 0;
-        while (!WindowShouldClose())
+        bool fullscreen = false;
+        while (!WindowShouldClose() && !menu.ExitRequested)
         {
             float dt = Math.Min(GetFrameTime(), 0.1f);
-            var couch = Couch.Detect();
+            bool solo = game.Opponent != null && menu.Page is MenuPage.Play or MenuPage.Fighters or MenuPage.Pause;
+            var couch = Couch.Detect(solo);
             bool focused = IsWindowFocused();
-            if (!focused) game.SetPaused(true);
+            if (!focused) menu.Pause();
             else
             {
-                if (IsKeyPressed(keys.Fullscreen)) ToggleBorderlessWindowed();
-                if (IsKeyPressed(keys.Mute)) audio.Muted = !audio.Muted;
-                if (game.Paused && (IsKeyPressed(keys.Lobby) || couch.Pressed(Pad.Standard.Back)))
-                    game.ChooseAgain();
-                else if (IsKeyPressed(keys.Pause) || couch.Pressed(Pad.Standard.Start))
+                if (IsKeyPressed(keys.Fullscreen)) menu.Fullscreen = !menu.Fullscreen;
+                if (IsKeyPressed(keys.Mute)) menu.Muted = !menu.Muted;
+                if (menu.Items.Count > 0)
                 {
-                    if (game.Phase == Phase.Select && IsKeyPressed(keys.Pause)) break;
-                    if (game.Phase == Phase.Won) game.ChooseAgain();
-                    else game.SetPaused(!game.Paused);
-                }
-            }
-
-            bool capture = focused && !game.Paused && game.Phase == Phase.Fight && IsKeyPressed(keys.Capture);
-            if (focused && !game.Paused)
-            {
-                var mouse = StageView.MouseWorld(GetMousePosition(), MatchView.Viewport);
-                var first = couch.Read(game.One, game.Phase, mouse);
-                var second = couch.Read(game.Two, game.Phase, mouse);
-                if (game.Phase is Phase.Select or Phase.Won)
-                {
-                    game.Tick(first, second);
+                    navigation.Read(menu, couch);
                     remaining = 0;
+                }
+                else if (IsKeyPressed(keys.Pause) || (menu.Page == MenuPage.Play && couch.Pressed(Pad.Standard.Start))
+                    || (menu.Page == MenuPage.Fighters && (IsKeyPressed(keys.Lobby) ||
+                        (couch.Pressed(Pad.Standard.Back) && !game.One.Ready && (solo || !game.Two.Ready)))))
+                {
+                    menu.Navigate(MenuKey.Back);
                 }
                 else
                 {
-                    remaining += dt;
-                    while (remaining >= Duel.Step)
+                    var mouse = StageView.MouseWorld(GetMousePosition(), MatchView.Viewport);
+                    var first = couch.Read(game.One, game.Phase, mouse, solo);
+                    var second = solo ? default : couch.Read(game.Two, game.Phase, mouse);
+                    if (menu.Page == MenuPage.Fighters) menu.Tick(first, second);
+                    else
                     {
-                        game.Tick(first, second);
-                        remaining -= Duel.Step;
+                        remaining += dt;
+                        while (remaining >= Duel.Step)
+                        {
+                            menu.Tick(first, second);
+                            remaining -= Duel.Step;
+                        }
                     }
                 }
+                if (audio.Muted != menu.Muted) audio.Muted = menu.Muted;
+                if (fullscreen != menu.Fullscreen)
+                {
+                    ToggleBorderlessWindowed();
+                    fullscreen = menu.Fullscreen;
+                }
             }
+            bool capture = focused && menu.Page == MenuPage.Play && game.Phase == Phase.Fight && IsKeyPressed(keys.Capture);
             view.Draw(dt, couch, audio);
             if (capture)
             {
@@ -107,7 +115,7 @@ internal static class Program
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
-                    game.SetPaused(true);
+                    menu.Pause();
                     MessageBox(IntPtr.Zero, e.Message, Screen.Shared.Title, 0x10);
                 }
             }
@@ -115,22 +123,38 @@ internal static class Program
     }
 
     // Replay controller inputs on the same fixed clock, never sending input to Windows.
-    private static int Playtest(Duel game, MatchView view, MatchAudio audio, string directory)
+    private static int Playtest(GameMenu menu, MatchView view, MatchAudio audio, string directory)
     {
         Directory.CreateDirectory(directory);
-        var couch = Couch.Detect();
+        var game = menu.Match;
+        var couch = new Couch(-1, -1);
         var fire = new Controls(Fire: true);
         void Capture(string name) => view.Capture(Path.Combine(directory, name + ".png"));
         void Frame(Controls first = default, Controls second = default)
         {
             if (WindowShouldClose()) throw new InvalidOperationException("Replay interrupted.");
-            game.Tick(first, second);
+            menu.Tick(first, second);
             view.Draw(Duel.Step, couch, audio);
+        }
+
+        void Choose(string label)
+        {
+            for (int i = 0; i < menu.Items.Count; i++)
+            {
+                if (menu.Selected.Name == label)
+                {
+                    menu.Navigate(MenuKey.Accept);
+                    return;
+                }
+                menu.Navigate(MenuKey.Down);
+            }
+            throw new InvalidOperationException($"Replay could not find {label} on {menu.Page}.");
         }
 
         void Start()
         {
-            game.ChooseAgain();
+            if (menu.Page == MenuPage.Play) menu.Pause();
+            if (menu.Page == MenuPage.Pause) Choose(Choice.Picks.Name);
             Frame();
             Frame(fire, fire);
             for (int i = 0; game.Phase == Phase.Countdown && i < 3 * Motion.Arena.TickHz; i++) Frame();
@@ -138,7 +162,16 @@ internal static class Program
         }
 
         Frame();
+        Capture("home");
+        Choose(Choice.Controls.Name);
+        Frame();
+        Capture("controls");
+        menu.Navigate(MenuKey.Back);
+        Choose(Choice.Local.Name);
+        Frame();
         Capture("selection");
+        view.Draw(Duel.Step, new Couch(0, 1), audio);
+        Capture("controllers");
         Start();
         for (int t = 0; t <= 195; t++)
         {
@@ -154,14 +187,20 @@ internal static class Program
         Capture("ricochet");
 
         Start();
+        bool crossed = false;
         for (int t = 0; t <= 134; t++)
         {
             Frame(new(Aim: Vector2.UnitY, Fire: true), new(Move: 1, Dash: t == 56));
+            crossed |= game.Shots.Any(s => s.Wrapped && s.Velocity.Y > 0);
             if (t == 113) Capture("tunnel");
         }
-        if (game.One.Position.Y >= 0 || game.Two.Position.X >= 0 || !game.Shots.Any(s => s.Wrapped))
+        if (game.One.Position.Y >= 0 || game.Two.Position.X >= 0 || !crossed)
             throw new InvalidOperationException("Replay missed a player or projectile wrap.");
         Capture("wrap");
+        for (int t = 0; t < Motion.Arena.TickHz; t++) Frame(new(Aim: Vector2.UnitY, Fire: true));
+        if (!game.One.Grounded || game.One.Position.Y > 0)
+            throw new InvalidOperationException("The catch platform failed under sustained fire.");
+        Capture("landing");
 
         Start();
         for (int t = 0; t < 76; t++) Frame(new(Move: -1), new(Move: 1));
@@ -180,6 +219,91 @@ internal static class Program
         if (game.Winner != game.One || game.Finisher is not { Wrapped: true })
             throw new InvalidOperationException("Replay missed the wraparound knockout.");
         Capture("point");
+
+        menu.Pause();
+        Frame();
+        Capture("pause");
+        Choose(Choice.Home.Name);
+        Choose(Choice.Layout.Name);
+        menu.TypeDigit(9);
+        menu.TypeDigit(1);
+        menu.TypeDigit(3);
+        Frame();
+        Capture("map");
+        Choose(Choice.Done.Name);
+        Choose(Choice.Settings.Name);
+        Frame();
+        Capture("settings");
+        Choose(Category.Match.Name);
+        for (int i = 0; i < 4; i++) menu.Navigate(MenuKey.Left);
+        menu.Navigate(MenuKey.Down);
+        menu.Navigate(MenuKey.Right);
+        Frame();
+        Capture("lives");
+        menu.Navigate(MenuKey.Back);
+        Choose(Category.Bouncer.Name);
+        Frame();
+        Capture("bouncer");
+        menu.Navigate(MenuKey.Back);
+        menu.Navigate(MenuKey.Back);
+        Choose(Choice.Solo.Name);
+        menu.Navigate(MenuKey.Down);
+        Frame();
+        Capture("cpu");
+        Choose(Cpu.Hard.Name);
+        Frame();
+        Capture("solo");
+        Frame(fire);
+        if (game.Phase != Phase.Countdown || game.One.Lives != 2 || game.Opponent != Cpu.Hard)
+            throw new InvalidOperationException("Solo setup failed to apply.");
+        bool returned = false;
+        for (int t = 0; t < 45 * Motion.Arena.TickHz && game.Phase != Phase.Won; t++)
+        {
+            Frame();
+            if (t == 291) Capture("remix");
+            if (game.Phase != Phase.Respawn || returned) continue;
+            Capture("extra-life");
+            returned = true;
+        }
+        if (!returned || menu.Page != MenuPage.Finish || game.Winner != game.Two)
+            throw new InvalidOperationException("CPU did not close out the two-life match.");
+        Capture("finish");
+        Choose(Choice.Rematch.Name);
+        if (game.Phase != Phase.Countdown || game.One.Lives != 2 || game.Two.Score != 0)
+            throw new InvalidOperationException("CPU rematch did not reset lives and score.");
+        Frame();
+        Capture("rematch");
+
+        menu.Pause();
+        Choose(Choice.Home.Name);
+        Choose(Choice.Settings.Name);
+        Choose(Category.Arsenal.Name);
+        menu.Navigate(MenuKey.Left);
+        Frame();
+        Capture("loadout");
+        menu.Navigate(MenuKey.Back);
+        menu.Navigate(MenuKey.Back);
+        Frame();
+        Capture("single-weapon");
+        Choose(Choice.Settings.Name);
+        Choose(Choice.Reset.Name);
+        Choose(Choice.Reset.Name);
+        menu.Navigate(MenuKey.Back);
+        Choose(Choice.Layout.Name);
+        foreach (int digit in new[] { 1, 5, 7, 8 }) menu.TypeDigit(digit);
+        Choose(Choice.Done.Name);
+        Choose(Choice.Local.Name);
+        Start();
+        bool split = false;
+        for (int t = 0; t < 20 * Motion.Arena.TickHz && game.Winner == null; t++)
+        {
+            Frame(fire, fire);
+            if (split || game.Trades < 2 || !game.Shots.Any(s => s.Wrapped)) continue;
+            Capture("split");
+            split = true;
+        }
+        if (!split || game.Finisher is not { Wrapped: true })
+            throw new InvalidOperationException("Split starts did not produce a cross-edge knockout.");
         return 0;
     }
 }

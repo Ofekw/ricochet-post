@@ -7,6 +7,40 @@ public enum Loadout { Mixed, BlasterOnly, BouncerOnly }
 public sealed class GameSettings
 {
     private readonly Dictionary<string, float> changes = [];
+    public int Changed => changes.Count;
+    public void Reset() => changes.Clear();
+
+    internal PickupRow PickupFor(PickupRow item)
+    {
+        if (item == Pickup.Shield) return Pickup.ShieldFor(this);
+        if (item != Pickup.Ammo) throw new InvalidOperationException($"No reward defined for {item.Id}.");
+        var ammo = Pickup.AmmoFor(this);
+        return this[Dial.Loadout] == (int)Loadout.Mixed ? ammo : ammo with { Respawn = 0 };
+    }
+
+    public void Nudge(DialRow dial, int direction)
+    {
+        float next = this[dial] + direction * dial.Step;
+        if (dial == Dial.Loadout && (next < dial.Min || next > dial.Max))
+            next = direction > 0 ? dial.Min : dial.Max;
+        this[dial] = Math.Clamp(next, dial.Min, dial.Max);
+    }
+
+    public static string Format(DialRow dial, float value) => dial.Unit switch
+    {
+        "loadout" => (Loadout)value switch
+        {
+            Loadout.Mixed => "Mixed",
+            Loadout.BlasterOnly => "Blaster only",
+            Loadout.BouncerOnly => "Bouncer only",
+            _ => throw new ArgumentOutOfRangeException(nameof(value))
+        },
+        "rate" => value == 0 ? "Off" : $"{value:0.##} s",
+        "percent" => $"{value * 100:0}%",
+        "number" => $"{value:0}",
+        "px/s2" => $"{value:0} px/s^2",
+        _ => $"{value:0.##} {dial.Unit}"
+    };
 
     public float this[DialRow dial]
     {

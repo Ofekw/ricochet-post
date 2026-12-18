@@ -17,10 +17,14 @@ const schema = {
   Fighter: { Name: 'text', Set: 'index', Ability: 'text', Hint: 'text', AirPose: 'Pose', GlideLimit: 'amount', ExtraImpulse: 'amount' },
   Motion: { TickHz: 'count', Radius: 'positive', MuzzleLift: 'amount', Gravity: 'positive', Jump: 'positive', Run: 'positive', Acceleration: 'positive', AirControl: 'positive', FallLimit: 'positive', Grace: 'positive', Buffer: 'positive', GroundSlope: 'unit' },
   Dash: { Speed: 'positive', Duration: 'positive', Cooldown: 'positive' },
-  Weapon: { Name: 'text', Sprite: 'Art', Sound: 'Sample', Damage: 'count', Speed: 'positive', Radius: 'positive', Gravity: 'amount', Cooldown: 'positive', Lifetime: 'positive', Bounces: 'index', Restitution: 'unit', Crater: 'positive' },
+  Cpu: { Name: 'text', Hint: 'text', Opening: 'amount', Think: 'positive', Burst: 'positive', Rest: 'amount', Spread: 'unit', Lead: 'unit', Dodge: 'unit', Jump: 'unit', Collect: 'amount' },
+  Weapon: { Name: 'text', Sprite: 'Art', Sound: 'Sample', Damage: 'count', Speed: 'positive', Radius: 'positive', Gravity: 'amount', Cooldown: 'positive', Lifetime: 'positive', Bounces: 'index', Restitution: 'unit', Crater: 'amount' },
   Pickup: { Name: 'text', Icon: 'Art', SpawnKind: 'index', Delay: 'amount', Respawn: 'amount', Size: 'positive' },
   Rules: { Stage: 'Stage', Target: 'count', Lives: 'count', Hearts: 'count', Respawn: 'positive', Protection: 'amount', Countdown: 'positive', Restart: 'positive', Break: 'positive', HitGrace: 'positive', Kick: 'amount', BaseWeapon: 'Weapon', BonusWeapon: 'Weapon', Arsenal: 'index', StartingAmmo: 'index', Ammo: 'count', TradeAmmo: 'count', ShieldTime: 'positive', PickupReach: 'positive' },
   Category: { Name: 'text', Hint: 'text' },
+  Choice: { Name: 'text', Hint: 'text' },
+  Guide: { Name: 'text', Hint: 'text' },
+  Navigation: { InitialDelay: 'positive', Repeat: 'positive', Threshold: 'unit', Shuffle: 'key', PadShuffle: 'button' },
   Dial: { Group: 'Category', Label: 'text', Initial: 'field', Min: 'amount', Max: 'positive', Step: 'positive', Unit: 'text', Hint: 'text' },
   Seat: { Label: 'text', Tint: 'color', First: 'Fighter', Spawn: 'index', RoofSpawn: 'index', Left: 'key', Right: 'key', Up: 'key', Down: 'key', Jump: 'key', Fire: 'key', Dash: 'key', Mouse: 'bool' },
   Pad: { DeadZone: 'unit', Jump: 'button', AltJump: 'button', Fire: 'button', Trigger: 'button', Dash: 'button', Back: 'button', Start: 'button' },
@@ -96,20 +100,31 @@ export function validate(sheets) {
       if (table === 'Dial' && types.field[1](row?.Initial)) {
         const [source, key, column] = row.Initial.split('.');
         const value = sheets[source]?.[key]?.[column];
-        const type = types[schema[source]?.[column]]?.[0];
+        const type = types[schema[source]?.[column]];
         const fits = n => Math.abs(n - Math.round(n)) < 1e-5;
-        if (!['float', 'int'].includes(type) || !number(value))
+        if (!['float', 'int'].includes(type?.[0]) || !number(value))
           issues.push(`${path}.Initial: no numeric cell ${row.Initial}`);
+        else if (!type[1](row.Min) || !type[1](row.Max))
+          issues.push(`${path}: range contains invalid values for ${row.Initial}`);
         else if (value < row.Min || value > row.Max || row.Min >= row.Max ||
                  !fits((value - row.Min) / row.Step) || !fits((row.Max - row.Min) / row.Step) ||
-                 (type === 'int' && ![row.Min, row.Max, row.Step].every(integer)))
+                 (type[0] === 'int' && !integer(row.Step)))
           issues.push(`${path}: range must contain the default and use whole steps`);
+        if (id === 'Loadout' && (row.Initial !== 'Rules.Duel.Arsenal' || row.Unit !== 'loadout' ||
+            row.Min !== 0 || row.Max !== 2 || row.Step !== 1))
+          issues.push(`${path}: expected Mixed, Blaster only and Bouncer only`);
         if (dials.has(row.Initial)) issues.push(`${path}.Initial: duplicate dial for ${row.Initial}`);
         dials.add(row.Initial);
       }
     }
   }
   if (Object.keys(sheets.Seat ?? {}).length !== 2) issues.push('Seat: a duel requires two seats');
+  if (sheets.Dial?.DashLength?.Max >= sheets.Dial?.DashRate?.Min)
+    issues.push('Dial.DashLength: even the longest return window must end before the shortest recharge');
+  for (const group of Object.keys(sheets.Category ?? {})) {
+    if (!Object.values(sheets.Dial ?? {}).some(dial => dial?.Group === group))
+      issues.push(`Category.${group}: no controls in this menu`);
+  }
   const screen = sheets.Screen?.Shared;
   const cell = sheets.Stage?.[sheets.Rules?.Duel?.Stage]?.Cell;
   if (screen && cell) {
@@ -123,10 +138,16 @@ export function validate(sheets) {
         issues.push(`Passage.${id}: outside the shared screen`);
       if (p.Span <= 2 * sheets.Motion?.Arena?.Radius) issues.push(`Passage.${id}.Span: no room for a player`);
     }
+    const runway = sheets.Passage?.Runway;
     let covered = 0;
     for (const [id, p] of Object.entries(sheets.Landing ?? {}).filter(([, p]) => p).sort((a, b) => a[1].X - b[1].X)) {
       if (p.X % cell || p.Y % cell || p.Width % cell || p.X + p.Width > screen.Width || p.Y + cell > screen.Height)
         issues.push(`Landing.${id}: must fit the terrain grid`);
+      if (p.Y < runway?.Offset) {
+        const exit = p.X < screen.Width / 2 ? p.X - 4 * cell : p.X + p.Width;
+        if (exit < 0 || exit + 4 * cell > screen.Width || p.Y < 4 * cell || p.Y + 7 * cell > screen.Height)
+          issues.push(`Landing.${id}: no room for the exit beside the upper ledge`);
+      }
       if (p.X > covered) issues.push(`Landing.${id}: unprotected drop at x=${covered}`);
       covered = Math.max(covered, p.X + p.Width);
     }
@@ -135,8 +156,11 @@ export function validate(sheets) {
     if (gen) {
       for (const [key, value] of Object.entries(gen))
         if (key !== 'MaxSeed' && value % cell) issues.push(`Generator.Remix.${key}: must align with terrain`);
+      if (gen.MaxSeed !== 9999) issues.push('Generator.Remix.MaxSeed: the arena menu accepts all four-digit seeds');
+      if (gen.Floor < runway?.Offset + runway?.Span + 6 * cell || gen.Floor >= screen.Height)
+        issues.push('Generator.Remix.Floor: leave room below the runway for the lower shelves');
       if (gen.HighRoof - gen.Ceiling < 3 * cell || gen.HighRoof + 2 * cell > gen.LowRoof ||
-          gen.LowRoof > sheets.Passage?.Runway?.Offset || gen.Floor >= screen.Height ||
+          gen.LowRoof > runway?.Offset ||
           gen.MinWing > gen.MaxWing || gen.MaxWing + gen.Inset > sheets.Passage?.WestDrop?.Offset ||
           gen.MinGap > gen.MaxGap || gen.MaxGap > screen.Width / 4 || gen.MinGap < 3 * cell)
         issues.push('Generator.Remix: invalid range or insufficient space between routes');

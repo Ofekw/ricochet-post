@@ -6,7 +6,7 @@ using static RicochetPost.StageView;
 
 namespace RicochetPost;
 
-internal sealed class MatchView : IDisposable
+internal sealed partial class MatchView : IDisposable
 {
     private static readonly ScreenRow Size = Screen.Shared;
     private static readonly HotkeyRow Keys = Hotkey.Shared;
@@ -23,17 +23,20 @@ internal sealed class MatchView : IDisposable
     private readonly Arena arena;
     private readonly StageView stage;
     private readonly JazzBank bank;
+    private readonly GameMenu menu;
     private readonly Duel game;
     private float clock;
     private float savedUntil;
 
-    public MatchView(Arena arena, JazzBank bank, Duel game)
+    public MatchView(Arena arena, JazzBank bank, GameMenu menu)
     {
         this.arena = arena;
         this.bank = bank;
-        this.game = game;
+        this.menu = menu;
+        game = menu.Match;
         stage = new StageView(arena);
         SetTextureFilter(surface.Texture, TextureFilter.Bilinear);
+        SetTextureFilter(preview.Texture, TextureFilter.Bilinear);
         game.Impact += (position, seat, kind) => sparks.Add((World(position), GetColor(seat.Tint), clock, kind));
     }
 
@@ -109,13 +112,23 @@ internal sealed class MatchView : IDisposable
     public void Draw(float dt, Couch couch, MatchAudio audio)
     {
         if (!game.Paused) clock += dt;
-        sparks.RemoveAll(spark => clock - spark.Born >= Size.Trail);
-        trails.RemoveAll(dot => clock - dot.Born >= Size.Trail);
+        if (menu.Items.Count != 0) menuClock += dt;
+        if (game.Phase == Phase.Countdown)
+        {
+            sparks.Clear();
+            trails.Clear();
+        }
+        else
+        {
+            sparks.RemoveAll(spark => clock - spark.Born >= Size.Trail);
+            trails.RemoveAll(dot => clock - dot.Born >= Size.Trail);
+        }
+        if (menu.Page is MenuPage.Home or MenuPage.Map) DrawPreview();
         BeginTextureMode(surface);
         ClearBackground(Ink);
-        stage.DrawMap(clock, game.Phase == Phase.Select);
-        if (game.Phase == Phase.Select) Selection(couch);
-        else
+        stage.DrawMap(clock, game.Phase == Phase.Select && menu.Page != MenuPage.Fighters);
+        if (menu.Page == MenuPage.Fighters) Selection(couch);
+        else if (game.Phase != Phase.Select)
         {
             DrawRectangle(0, 0, Size.Width, Size.Height, Fade(Ink, 0.13f));
             Score();
@@ -132,9 +145,7 @@ internal sealed class MatchView : IDisposable
             int split = gap.LengthSquared() < 82 * 82 ? (gap.X >= 0 ? 32 : -32) : 0;
             DrawPlayer(game.One, -split);
             DrawPlayer(game.Two, split);
-            if (game.Paused) Banner("PAUSED",
-                $"{Key(Keys.Pause)} / {Button(Buttons.Start)}   resume       {Key(Keys.Lobby)} / {Button(Buttons.Back)}   choose again", Paper);
-            else if (game.Phase == Phase.Countdown)
+            if (!game.Paused && game.Phase == Phase.Countdown)
             {
                 int n = (int)MathF.Ceiling(game.Timer * 3 / game.CountIn);
                 float remaining = game.Timer * 3 / game.CountIn - n + 1;
@@ -142,12 +153,17 @@ internal sealed class MatchView : IDisposable
                 DrawRing(new(800, 470), 53, 58, -90, -90 + 360 * remaining, 64, Paper);
                 Text($"{n}", 800, 467, 82, Paper, true);
             }
-            else if (game.Phase is Phase.Point or Phase.Won)
-                Result();
+            else if (!game.Paused && game.Phase == Phase.Point) Result();
+            else if (!game.Paused && game.Phase == Phase.Respawn)
+            {
+                string who = game.One.Health > 0 ? Label(game.Two) : game.Two.Health > 0 ? Label(game.One) : "BOTH";
+                Banner("NEXT LIFE", $"{who}   /   Back in {game.Timer:0.0} s", Gold);
+            }
         }
-        if (!audio.Available || audio.Muted)
+        if (menu.Items.Count != 0) DrawMenu(couch, audio);
+        else if (!audio.Available || menu.Muted)
             Text(audio.Available ? "MUTED" : "NO AUDIO", 1490, 866, 23, Paper);
-        if (clock < savedUntil)
+        if (clock < savedUntil && menu.Page == MenuPage.Play)
             Text("Saved to captures", 147, 866, 23, Paper);
         EndTextureMode();
         BeginDrawing();
@@ -156,26 +172,30 @@ internal sealed class MatchView : IDisposable
         EndDrawing();
     }
 
+    private string Label(Player player) => player == game.Two && game.Opponent != null ? "CPU" : player.Seat.Label;
+
+    private string Trick() => game.Finisher switch
+    {
+        { Returned: true } => "RETURN TO SENDER",
+        { Wrapped: true, Bounces: > 0 } => "WRAP + BANK",
+        { Wrapped: true } => "WRAP SHOT",
+        { Bounces: > 0 } => "BANK SHOT",
+        _ => ""
+    };
+
     private void Result()
     {
         if (game.Winner is not { } winner)
         {
-            Banner("TRADE", $"Roof replay   /   {Rules.Duel.BonusWeapon.Name} x{Rules.Duel.TradeAmmo} each", Paper);
+            string type = game.Trades == 1 ? "Roof replay" : "Split starts: try a wrap shot";
+            string ammo = game.Round.Arsenal == (int)Loadout.Mixed
+                ? $"   /   {game.Round.BonusWeapon.Name} x{game.Round.TradeAmmo} each" : "";
+            Banner("TRADE", type + ammo, Paper);
             return;
         }
-        string trick = game.Finisher switch
-        {
-            { Returned: true } => "RETURN TO SENDER",
-            { Wrapped: true, Bounces: > 0 } => "WRAP + BANK",
-            { Wrapped: true } => "WRAP SHOT",
-            { Bounces: > 0 } => "BANK SHOT",
-            _ => ""
-        };
-        bool won = game.Phase == Phase.Won;
-        string title = $"{winner.Seat.Label} {(won ? "WINS" : "SCORES")}";
-        string next = won ? "Press fire to pick again" : "Swap sides";
+        string trick = Trick();
         string score = $"{game.One.Score}  :  {game.Two.Score}";
-        Banner(title, trick.Length == 0 ? $"{score}     {next}" : $"{trick}     {score}     {next}",
+        Banner($"{Label(winner)} SCORES", (trick.Length == 0 ? "" : $"{trick}     ") + $"{score}     Swap sides",
             GetColor(winner.Seat.Tint));
     }
 
@@ -187,14 +207,15 @@ internal sealed class MatchView : IDisposable
         Strip(-70, 83, 539, 7, 7, one);
         Strip(1130, 83, 540, 7, 7, two);
         Text(Size.Title.ToUpperInvariant(), 800, 85, 116, Paper, true);
-        Text($"SOLDAT   /   {Rules.Duel.Stage.Name}     +     JJ2     /     FIRST TO {Rules.Duel.Target}",
+        Text($"{menu.MapName}    /    FIRST TO {game.Round.Target}    /    {game.Round.Lives} {(game.Round.Lives == 1 ? "LIFE" : "LIVES")}    /    {game.Round.Hearts} HP",
             800, 165, 28, Paper);
         SelectSeat(game.One, 401, couch.FirstPad);
         SelectSeat(game.Two, 1199, couch.SecondPad);
         Strip(737, 340, 102, 92, 24, Paper);
         Text("VS", 800, 385, 70, Ink, true);
-        Text("Shots wrap too. Dash into one to send it back, or fire down to dig.", 800, 811, 26, Gold);
-        Text($"{Key(Keys.Fullscreen)}  fullscreen      {Key(Keys.Mute)}  sound      {Key(Keys.Capture)}  screenshot      {Key(Keys.Pause)}  quit",
+        Text("Hold fire to track your rival across the edge. Dash into a shot to send it back.", 800, 811, 26, Gold);
+        string back = couch.FirstPad >= 0 || couch.SecondPad >= 0 ? $"{Key(Keys.Pause)} / {Button(Buttons.Back)}" : Key(Keys.Pause);
+        Text($"{Key(Keys.Fullscreen)}  fullscreen      {Key(Keys.Mute)}  sound      {Key(Keys.Capture)}  screenshot      {back}  back",
             800, 860, 23, Fade(Paper, 0.78f));
     }
 
@@ -208,7 +229,9 @@ internal sealed class MatchView : IDisposable
         string fire = Key(seat.Fire);
         string move = $"{Key(seat.Left)} / {Key(seat.Right)}";
         string device = controller >= 0 ? $"PAD {controller + 1}" : seat.Mouse ? "KEYS + MOUSE" : "KEYS";
-        Text($"{seat.Label}   /   {device}", x, 229, 32, tint);
+        bool cpu = left && game.Opponent != null;
+        if (cpu) device = menu.Difficulty.Name.ToUpperInvariant();
+        Text($"{Label(player)}   /   {device}", x, 229, 32, tint);
 
         // A dotted flight path previews the selected airborne move before either player locks in.
         for (int i = 0; i <= 30; i++)
@@ -222,7 +245,7 @@ internal sealed class MatchView : IDisposable
         DrawEllipse(x, 467, 115, 13, Fade(Ink, 0.9f));
         var sprite = bank.Get(fighter, Pose.Stand).At(clock);
         stage.Sprite(sprite, new(x, 368 + 3 * MathF.Sin(clock * 3 + (left ? 2 : 0))), 4.2f, left);
-        if (!player.Ready)
+        if (!cpu && !player.Ready)
         {
             for (int d = -1; d <= 1; d += 2)
             {
@@ -234,7 +257,13 @@ internal sealed class MatchView : IDisposable
         Text(fighter.Name.ToUpperInvariant(), x, 518, 83, Paper, true);
         Text(fighter.Ability, x, 579, 34, tint);
         Text(fighter.Hint, x, 613, 27, Paper);
-        Strip(x - 286, 649, 558, 62, 14, player.Ready ? tint : Fade(tint, 0.17f));
+        Strip(x - 317, 649, 620, 62, 14, cpu || player.Ready ? tint : Fade(tint, 0.17f));
+        if (cpu)
+        {
+            Text("CPU READY", x, 680, 32, Ink);
+            Paragraph(menu.Difficulty.Hint, x, 746, 590, 25, Paper);
+            return;
+        }
         if (player.Ready)
             Text("READY   /   " + (controller >= 0 ? Button(Buttons.Back) : jump) + " to change", x, 680, 29, Ink);
         else
@@ -266,7 +295,7 @@ internal sealed class MatchView : IDisposable
         if (player.Health == 0) return;
         var pos = World(player.Position);
         var tint = GetColor(player.Seat.Tint);
-        var pose = player.HitTime > Rules.Duel.HitGrace * 0.55f ? Pose.Hurt
+        var pose = player.HitTime > game.Round.HitGrace * 0.55f ? Pose.Hurt
             : player.Gliding || (player.AirJumped && player.Velocity.Y < 0) ? player.Character.AirPose
             : player.Flash > 0 ? (player.Grounded ? Pose.Fire : Pose.AirFire)
             : !player.Grounded ? (player.Velocity.Y < 0 ? Pose.Rise : Pose.Fall)
@@ -289,8 +318,8 @@ internal sealed class MatchView : IDisposable
         DrawLineEx(new(tagX, tagY - side * 14), new(pos.X, pos.Y + side * 39), 4, tint);
         Strip(tagX - 28, tagY - 15, 52, 34, 5, Ink);
         Strip(tagX - 25, tagY - 12, 46, 25, 4, tint);
-        Text(player.Seat.Label, tagX, tagY, 23, Ink);
-        float ready = 1 - player.DashCooldown / Dash.Return.Cooldown;
+        Text(Label(player), tagX, tagY, 23, Ink);
+        float ready = 1 - player.DashCooldown / player.DashRules.Cooldown;
         Strip(tagX - 25, tagY + 15, 46 * ready, 4, 1, player.DashCooldown == 0 ? Gold : tint);
     }
 
@@ -310,7 +339,7 @@ internal sealed class MatchView : IDisposable
         if (player.Shield > 0)
         {
             DrawCircleV(pos, 39, Fade(tint, 0.2f));
-            DrawRing(pos, 36, 39, -90, -90 + 360 * player.Shield / Rules.Duel.ShieldTime, 56, tint);
+            DrawRing(pos, 36, 39, -90, -90 + 360 * player.Shield / player.ShieldDuration, 56, tint);
             for (int i = 0; i < 4; i++)
             {
                 float angle = 4 * clock + MathF.PI / 2 * i;
@@ -318,7 +347,7 @@ internal sealed class MatchView : IDisposable
                 stage.Sprite(bank.Get(Art.Bubble).At(clock), bubble, 1.35f, centered: true, shadow: false);
             }
         }
-        float flash = Math.Clamp((player.HitTime / Rules.Duel.HitGrace - 0.55f) * 2, 0, 1);
+        float flash = Math.Clamp((player.HitTime / game.Round.HitGrace - 0.55f) * 2, 0, 1);
         stage.Sprite(frame, pos - Vector2.UnitY * lift, Size.SpriteScale, player.Aim.X < 0, rim: tint, flash: flash);
         var origin = pos + (player.Muzzle - player.Position);
         DrawLineEx(origin + player.Aim * 37, origin + player.Aim * 46, 3.5f, tint);
@@ -333,8 +362,13 @@ internal sealed class MatchView : IDisposable
         DrawCircleV(pos, 25, Fade(Ink, 0.72f));
         DrawRing(pos, 22, 25, clock * 110, clock * 110 + 270, 32, tint);
         stage.Sprite(bank.Get(pickup.Icon).At(clock), pos, pickup.Size, centered: true);
-        Strip(pos.X - 61, pos.Y - 56, 116, 26, 6, Ink);
-        Text(pickup.Name, pos.X, pos.Y - 43, 21, tint);
+        if (game.Phase is not (Phase.Fight or Phase.Countdown)) return;
+        var label = pos - new Vector2(0, 43);
+        float nearest = Math.Min(Vector2.Distance(label, World(game.One.Position)),
+            Vector2.Distance(label, World(game.Two.Position)));
+        float opacity = Math.Clamp((nearest - 80) / 30, 0, 1);
+        Strip(label.X - 61, label.Y - 13, 116, 26, 6, Fade(Ink, opacity));
+        Text(pickup.Name, label.X, label.Y, 21, Fade(tint, opacity));
     }
 
     private void Projectile(Shot shot)
@@ -343,7 +377,7 @@ internal sealed class MatchView : IDisposable
         var velocity = shot.Velocity;
         var tint = GetColor(shot.Owner.Seat.Tint);
         bool trace = shot.Returned || shot.Weapon.Bounces > 0;
-        if (!game.Paused && trace) trails.Add((position, tint, clock));
+        if (menu.Page == MenuPage.Play && trace) trails.Add((position, tint, clock));
         var frame = bank.Get(shot.Weapon.Sprite).At(shot.Age);
         foreach (var p in Copies(position, 48))
         {
@@ -404,19 +438,23 @@ internal sealed class MatchView : IDisposable
         Text($"{game.One.Score}", 743, 38, 65, GetColor(Seat.One.Tint), true);
         Text(":", 800, 37, 50, Paper, true);
         Text($"{game.Two.Score}", 857, 38, 65, GetColor(Seat.Two.Tint), true);
-        Text($"FIRST TO {Rules.Duel.Target}", 800, 108, 22, Paper);
+        Text($"FIRST TO {game.Round.Target}", 800, 108, 22, Paper);
         foreach (var player in new[] { game.One, game.Two })
         {
             var tint = GetColor(player.Seat.Tint);
             bool left = player == game.One;
             int x = left ? 170 : Size.Width - 170;
             Strip(x - 173, 0, 342, 90, left ? 22 : -22, Fade(Ink, 0.94f));
-            Text($"{player.Seat.Label}  /  {player.Character.Name.ToUpperInvariant()}", x, 26, 36, Paper, true);
-            for (int i = 0; i < Rules.Duel.Hearts; i++)
-                Strip(x - 126 + (left ? i : Rules.Duel.Hearts - 1 - i) * 62, 56, 55, 16, 6,
+            string lives = game.Round.Lives > 1 ? $"   x{player.Lives} {(player.Lives == 1 ? "LIFE" : "LIVES")}" : "";
+            Text($"{Label(player)}  /  {player.Character.Name.ToUpperInvariant()}{lives}", x, 26, 34, Paper, true);
+            float width = 252f / game.Round.Hearts;
+            for (int i = 0; i < game.Round.Hearts; i++)
+                Strip(x - 126 + (left ? i : game.Round.Hearts - 1 - i) * width, 56, width - 6, 16, 6,
                     i < player.Health ? tint : Fade(Paper, 0.18f));
             if (player.Ammo > 0)
-                Text($"{Rules.Duel.BonusWeapon.Name} x{player.Ammo}", x, 111, 25, Bonus);
+                Text($"{player.CurrentWeapon.Name} x{player.Ammo}", x, 111, 25, Bonus);
+            else if (game.Round.Arsenal != (int)Loadout.Mixed)
+                Text($"{player.CurrentWeapon.Name} ONLY", x, 111, 25, Bonus);
         }
         if (!game.Paused && game.Phase != Phase.Won)
             Text($"{Key(Keys.Pause)} / {Button(Buttons.Start)}   pause", 800, 870, 22, Paper);
@@ -447,6 +485,7 @@ internal sealed class MatchView : IDisposable
     public void Dispose()
     {
         stage.Dispose();
+        UnloadRenderTexture(preview);
         if (small.Texture.Id != GetFontDefault().Texture.Id) UnloadFont(small);
         if (display.Texture.Id != GetFontDefault().Texture.Id) UnloadFont(display);
         UnloadRenderTexture(surface);

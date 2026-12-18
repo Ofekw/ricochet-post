@@ -7,12 +7,13 @@ namespace RicochetPost;
 
 public readonly record struct Couch(int FirstPad, int SecondPad)
 {
-    public static Couch Detect()
+    public static Couch Detect(bool solo = false)
     {
         int first = -1;
         for (int i = 0; i < 4; i++)
         {
             if (!IsGamepadAvailable(i)) continue;
+            if (solo) return new(i, -1);
             if (first >= 0) return new(first, i);
             first = i;
         }
@@ -20,37 +21,129 @@ public readonly record struct Couch(int FirstPad, int SecondPad)
         return new(-1, first);
     }
 
-    public bool Pressed(GamepadButton button) =>
-        (FirstPad >= 0 && IsGamepadButtonPressed(FirstPad, button)) ||
-        (SecondPad >= 0 && IsGamepadButtonPressed(SecondPad, button));
+    internal static bool Pressed(int slot, GamepadButton button) => slot >= 0 && IsGamepadButtonPressed(slot, button);
+    public bool Pressed(GamepadButton button) => Pressed(FirstPad, button) || Pressed(SecondPad, button);
 
-    public Controls Read(Player player, Phase phase, Vector2 mouseWorld)
+    public MenuKey? Direction()
+    {
+        var nav = Navigation.Couch;
+        if (IsKeyDown(Seat.One.Up) || IsKeyDown(Seat.Two.Up)) return MenuKey.Up;
+        if (IsKeyDown(Seat.One.Down) || IsKeyDown(Seat.Two.Down)) return MenuKey.Down;
+        if (IsKeyDown(Seat.One.Left) || IsKeyDown(Seat.Two.Left)) return MenuKey.Left;
+        if (IsKeyDown(Seat.One.Right) || IsKeyDown(Seat.Two.Right)) return MenuKey.Right;
+        MenuKey? OnPad(int pad)
+        {
+            if (pad < 0) return null;
+            float x = GetGamepadAxisMovement(pad, GamepadAxis.LeftX);
+            float y = GetGamepadAxisMovement(pad, GamepadAxis.LeftY);
+            if (IsGamepadButtonDown(pad, GamepadButton.LeftFaceUp) || y < -nav.Threshold) return MenuKey.Up;
+            if (IsGamepadButtonDown(pad, GamepadButton.LeftFaceDown) || y > nav.Threshold) return MenuKey.Down;
+            if (IsGamepadButtonDown(pad, GamepadButton.LeftFaceLeft) || x < -nav.Threshold) return MenuKey.Left;
+            if (IsGamepadButtonDown(pad, GamepadButton.LeftFaceRight) || x > nav.Threshold) return MenuKey.Right;
+            return null;
+        }
+        return OnPad(FirstPad) ?? OnPad(SecondPad);
+    }
+
+    public Controls Read(Player player, Phase phase, Vector2 mouseWorld, bool solo = false)
     {
         var keys = player.Seat;
         int slot = keys == Seat.One ? FirstPad : SecondPad;
         var pad = Pad.Standard;
         bool Held(GamepadButton button) => slot >= 0 && IsGamepadButtonDown(slot, button);
+        bool Tap(GamepadButton button) => Pressed(slot, button);
         float Axis(GamepadAxis axis) => slot >= 0 ? GetGamepadAxisMovement(slot, axis) : 0;
 
         float move = Axis(GamepadAxis.LeftX);
         if (Math.Abs(move) < pad.DeadZone) move = 0;
         if (IsKeyDown(keys.Left) || Held(GamepadButton.LeftFaceLeft)) move = -1;
         if (IsKeyDown(keys.Right) || Held(GamepadButton.LeftFaceRight)) move = 1;
-        bool menu = phase is Phase.Select or Phase.Won;
+        if (phase == Phase.Select)
+        {
+            if (solo && IsKeyDown(Seat.Two.Left)) move = -1;
+            if (solo && IsKeyDown(Seat.Two.Right)) move = 1;
+            bool ready = IsKeyPressed(keys.Fire) || (solo && IsKeyPressed(Seat.Two.Fire))
+                || Tap(pad.Jump) || Tap(pad.Fire) || Tap(pad.Trigger);
+            return new(move, Fire: ready, Back: Tap(pad.Back) || IsKeyPressed(keys.Jump));
+        }
         bool fire = IsKeyDown(keys.Fire) || Held(pad.Fire) || Held(pad.Trigger)
-            || Axis(GamepadAxis.RightTrigger) > 0.5f || (menu && Held(pad.Jump));
-        bool jump = IsKeyDown(keys.Jump) || (!menu && (Held(pad.Jump) || Held(pad.AltJump)));
-        bool dash = !menu && (IsKeyDown(keys.Dash) || Held(pad.Dash) ||
-            (keys.Mouse && IsMouseButtonDown(MouseButton.Right)));
+            || Axis(GamepadAxis.RightTrigger) > 0.5f;
+        bool jump = IsKeyDown(keys.Jump) || Held(pad.Jump) || Held(pad.AltJump);
+        bool dash = IsKeyDown(keys.Dash) || Held(pad.Dash) || (keys.Mouse && IsMouseButtonDown(MouseButton.Right));
         Vector2 aim = new(Axis(GamepadAxis.RightX), Axis(GamepadAxis.RightY));
         if (aim.LengthSquared() < pad.DeadZone * pad.DeadZone) aim = Vector2.Zero;
         if (IsKeyDown(keys.Up) || Held(GamepadButton.LeftFaceUp)) aim = new(move, -1);
         if (IsKeyDown(keys.Down) || Held(GamepadButton.LeftFaceDown)) aim = new(move, 1);
-        if (!menu && keys.Mouse && IsMouseButtonDown(MouseButton.Left))
+        if (keys.Mouse && IsMouseButtonDown(MouseButton.Left))
         {
             fire = true;
             aim = mouseWorld - player.Muzzle;
         }
         return new(move, aim, jump, fire, Held(pad.Back), dash);
+    }
+}
+
+internal sealed class MenuInput
+{
+    private MenuKey? held;
+    private double repeatAt;
+
+    public void Read(GameMenu menu, Couch couch)
+    {
+        var nav = Navigation.Couch;
+        var pad = Pad.Standard;
+        bool backOne = Couch.Pressed(couch.FirstPad, pad.Back) || IsMouseButtonPressed(MouseButton.Right);
+        bool backTwo = Couch.Pressed(couch.SecondPad, pad.Back);
+        if (IsKeyPressed(Hotkey.Shared.Pause) || IsKeyPressed(Hotkey.Shared.Lobby) || backOne || backTwo
+            || (menu.Page == MenuPage.Pause && couch.Pressed(pad.Start)))
+        {
+            menu.Navigate(MenuKey.Back, new(Dash: backOne), new(Dash: backTwo));
+            return;
+        }
+        var one = new Controls(Jump: Couch.Pressed(couch.FirstPad, pad.Jump), Fire: IsKeyPressed(Seat.One.Fire));
+        var two = new Controls(Jump: Couch.Pressed(couch.SecondPad, pad.Jump), Fire: IsKeyPressed(Seat.Two.Fire));
+        if (one.Fire || one.Jump || two.Fire || two.Jump)
+        {
+            menu.Navigate(MenuKey.Accept, one, two);
+            return;
+        }
+        if (IsKeyPressed(nav.Shuffle) || couch.Pressed(nav.PadShuffle))
+        {
+            menu.Navigate(MenuKey.Shuffle);
+            return;
+        }
+        if (menu.Page == MenuPage.Map)
+        {
+            for (int ch = GetCharPressed(); ch > 0; ch = GetCharPressed())
+                if (ch is >= '0' and <= '9') menu.TypeDigit(ch - '0');
+        }
+
+        bool click = IsMouseButtonPressed(MouseButton.Left);
+        if (click || GetMouseDelta() != Vector2.Zero)
+        {
+            var mouse = StageView.MouseWorld(GetMousePosition(), MatchView.Viewport) - Arena.Origin;
+            for (int i = 0; i < menu.Items.Count; i++)
+            {
+                var row = MatchView.MenuBounds(menu, i);
+                if (!CheckCollisionPointRec(mouse, row)) continue;
+                menu.Focus(i);
+                if (!click) break;
+                float fromRight = row.X + row.Width - mouse.X;
+                var key = menu.Selected.Adjustable && fromRight < MatchView.ValueWidth
+                    ? (fromRight < MatchView.ValueWidth / 2 ? MenuKey.Right : MenuKey.Left)
+                    : MenuKey.Accept;
+                menu.Navigate(key, new(Fire: true));
+                return;
+            }
+        }
+        float wheel = GetMouseWheelMove();
+        if (wheel != 0) menu.Navigate(wheel > 0 ? MenuKey.Up : MenuKey.Down);
+        var direction = couch.Direction();
+        if (direction is { } keyDown && (direction != held || GetTime() >= repeatAt))
+        {
+            menu.Navigate(keyDown);
+            repeatAt = GetTime() + (direction == held ? nav.Repeat : nav.InitialDelay);
+        }
+        held = direction;
     }
 }

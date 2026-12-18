@@ -1,0 +1,187 @@
+using RicochetPost;
+using Xunit;
+using static RicochetPost.Sheets;
+
+public class MenuTests
+{
+    private readonly Arena arena = Arena.Load(GameFiles.Open([]));
+
+    [Fact]
+    public void HoldingAnArrowSetsSoundAndFullscreenOnceInsteadOfFlippingThem()
+    {
+        var menu = new GameMenu(arena);
+        Choose(menu, Choice.Settings.Name);
+        foreach (var toggle in new[] { Choice.Window, Choice.Audio })
+        {
+            Focus(menu, toggle.Name);
+            for (int i = 0; i < 4; i++)
+            {
+                menu.Navigate(MenuKey.Right);
+                Assert.Equal("On", menu.Selected.Value);
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                menu.Navigate(MenuKey.Left);
+                Assert.Equal("Off", menu.Selected.Value);
+            }
+            menu.Navigate(MenuKey.Accept);
+            Assert.Equal("On", menu.Selected.Value);
+        }
+    }
+
+    [Theory]
+    [InlineData(MenuKey.Accept)]
+    [InlineData(MenuKey.Back)]
+    public void ResumeDoesNotSpendTheSameButtonPressInTheFight(MenuKey key)
+    {
+        var menu = new GameMenu(arena);
+        Choose(menu, Choice.Local.Name);
+        menu.Tick(new(Fire: true), new(Fire: true));
+        for (int i = 0; i < 3 * Motion.Arena.TickHz && menu.Match.Phase == Phase.Countdown; i++)
+            menu.Tick(default, default);
+        Assert.Equal(Phase.Fight, menu.Match.Phase);
+        var first = key == MenuKey.Accept ? new Controls(Fire: true) : new Controls(Dash: true);
+        var second = key == MenuKey.Accept ? new Controls(Jump: true) : new Controls(Dash: true);
+        menu.Pause();
+        menu.Navigate(key, first, second);
+        for (int i = 0; i < 10; i++) menu.Tick(first, second);
+        Assert.Equal(MenuPage.Play, menu.Page);
+        Assert.Empty(menu.Match.Shots);
+        Assert.True(menu.Match.Two.Grounded);
+        Assert.Equal(0, menu.Match.One.DashCooldown);
+        Assert.Equal(0, menu.Match.Two.DashCooldown);
+
+        menu.Tick(default, default);
+        menu.Tick(first, second);
+        if (key == MenuKey.Accept)
+        {
+            Assert.Single(menu.Match.Shots);
+            Assert.True(menu.Match.Two.Velocity.Y < 0);
+        }
+        else Assert.True(menu.Match.One.Dashing && menu.Match.Two.Dashing);
+    }
+
+    [Fact]
+    public void EveryRuleIsReachableAndPausedEditsWaitForARestart()
+    {
+        var menu = new GameMenu(arena);
+        Choose(menu, Choice.Settings.Name);
+        foreach (var category in Category.All)
+        {
+            Choose(menu, category.Name);
+            foreach (var dial in Dial.All.Where(d => d.Group == category))
+            {
+                Focus(menu, dial.Label);
+                menu.Navigate(dial.Initial == dial.Max ? MenuKey.Left : MenuKey.Right);
+                Assert.NotEqual(dial.Initial, menu.Settings[dial]);
+                Assert.NotEmpty(menu.Selected.Value);
+                menu.Navigate(MenuKey.Accept);
+                Assert.Equal(dial.Initial, menu.Settings[dial]);
+            }
+            menu.Navigate(MenuKey.Back);
+        }
+        Choose(menu, Category.Match.Name);
+        Focus(menu, Dial.Lives.Label);
+        menu.Navigate(MenuKey.Right);
+        menu.Navigate(MenuKey.Back);
+        menu.Navigate(MenuKey.Back);
+        Choose(menu, Choice.Local.Name);
+        menu.Tick(new(Fire: true), new(Fire: true));
+        Assert.Equal((2, 2), (menu.Match.One.Lives, menu.Match.Two.Lives));
+
+        menu.Pause();
+        Choose(menu, Choice.Settings.Name);
+        Choose(menu, Choice.Reset.Name);
+        Choose(menu, Choice.Reset.Name);
+        menu.Navigate(MenuKey.Back);
+        Assert.Equal(2, menu.Match.Round.Lives);
+        Choose(menu, Choice.Restart.Name);
+        Assert.Equal((1, 1), (menu.Match.One.Lives, menu.Match.Two.Lives));
+    }
+
+    [Fact]
+    public void MapPreviewIsThePlayedLayoutAndRematchesCanKeepOrRerollIt()
+    {
+        var menu = new GameMenu(arena);
+        Choose(menu, Choice.Layout.Name);
+        Choose(menu, Choice.Roll.Name);
+        Assert.NotEqual(0, arena.Seed);
+        Focus(menu, Choice.Seed.Name);
+        menu.TypeDigit(9);
+        menu.TypeDigit(1);
+        menu.TypeDigit(3);
+        Assert.Equal(913, arena.Seed);
+        var start = arena.Start(Seat.Two);
+        Choose(menu, Choice.Done.Name);
+        menu.Settings[Dial.Target] = 1;
+        menu.Settings[Dial.Hearts] = 1;
+        Choose(menu, Choice.Local.Name);
+        menu.Tick(new(Fire: true), new(Fire: true));
+        Assert.Equal(start, menu.Match.Two.Position);
+        void Win()
+        {
+            for (int i = 0; i < 10 * Motion.Arena.TickHz && menu.Page == MenuPage.Play; i++)
+                menu.Tick(new(Fire: true), default);
+            Assert.Equal(MenuPage.Finish, menu.Page);
+        }
+        Win();
+        Choose(menu, Choice.Rematch.Name);
+        Assert.Equal(913, arena.Seed);
+        Assert.Equal(0, menu.Match.One.Score);
+        Assert.Equal(start, menu.Match.One.Position);
+        Win();
+        Choose(menu, Choice.Shuffle.Name);
+        Assert.Equal(MenuPage.Play, menu.Page);
+        Assert.NotEqual(913, arena.Seed);
+        Assert.NotEqual(0, arena.Seed);
+        Win();
+        Choose(menu, Choice.Home.Name);
+        Choose(menu, Choice.Local.Name);
+        menu.Tick(new(Fire: true), new(Fire: true));
+        Assert.Equal(arena.Start(Seat.One), menu.Match.One.Position);
+        Assert.Equal(arena.Start(Seat.Two), menu.Match.Two.Position);
+    }
+
+    [Fact]
+    public void SoloStartsAtTheMenuAndLeavingItRestoresTwoIndependentPlayers()
+    {
+        var menu = new GameMenu(arena);
+        var ready = new Controls(Fire: true);
+        menu.Tick(ready, ready);
+        Assert.Equal(MenuPage.Home, menu.Page);
+        menu.Navigate(MenuKey.Accept);
+        Assert.Equal(MenuPage.Cpu, menu.Page);
+        menu.Navigate(MenuKey.Down);
+        menu.Navigate(MenuKey.Accept);
+        Assert.Equal(MenuPage.Fighters, menu.Page);
+        menu.Tick(ready, default);
+        Assert.Equal(MenuPage.Play, menu.Page);
+        Assert.Equal(Cpu.Hard, menu.Match.Opponent);
+        menu.Navigate(MenuKey.Back);
+        Assert.True(menu.Match.Paused);
+        var atPause = menu.Match.Timer;
+        menu.Tick(default, default);
+        Assert.Equal(atPause, menu.Match.Timer);
+
+        Choose(menu, Choice.Home.Name);
+        Choose(menu, Choice.Local.Name);
+        menu.Tick(ready, default);
+        Assert.Null(menu.Match.Opponent);
+        Assert.Equal(MenuPage.Fighters, menu.Page);
+        menu.Tick(default, ready);
+        Assert.Equal(Phase.Countdown, menu.Match.Phase);
+        Assert.False(menu.Match.Paused);
+    }
+
+    private static void Focus(GameMenu menu, string name)
+    {
+        for (int i = 0; i < menu.Items.Count && menu.Selected.Name != name; i++) menu.Navigate(MenuKey.Down);
+        Assert.Equal(name, menu.Selected.Name);
+    }
+
+    private static void Choose(GameMenu menu, string name)
+    {
+        Focus(menu, name);
+        menu.Navigate(MenuKey.Accept);
+    }
+}

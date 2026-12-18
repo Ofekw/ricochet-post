@@ -9,6 +9,11 @@
   "Dash": {
     "Return": { "Speed": 1080, "Duration": 0.14, "Cooldown": 0.95 }
   },
+  "Cpu": {
+    "Easy": { "Name": "Easy", "Hint": "Short bursts and slow turns. Practice a dash between shots.", "Opening": 0.78, "Think": 0.2, "Burst": 0.55, "Rest": 0.54, "Spread": 0.105, "Lead": 0.24, "Dodge": 0, "Jump": 0.16, "Collect": 0 },
+    "Hard": { "Name": "Hard", "Hint": "Leads moving targets and chases pickups. Cut a new route through cover.", "Opening": 0.49, "Think": 0.12, "Burst": 0.76, "Rest": 0.35, "Spread": 0.06, "Lead": 0.58, "Dodge": 0.33, "Jump": 0.09, "Collect": 285 },
+    "Cracked": { "Name": "Cracked", "Hint": "Reads your jumps and dashes into incoming shots. Bait the dash, then fire.", "Opening": 0.22, "Think": 0.05, "Burst": 1.25, "Rest": 0.12, "Spread": 0.012, "Lead": 0.94, "Dodge": 0.95, "Jump": 0.05, "Collect": 420 }
+  },
   "Weapon": {
     "Blaster": { "Name": "BLASTER", "Sprite": "Bolt", "Sound": "Zap", "Damage": 1, "Speed": 1060, "Radius": 5, "Gravity": 0, "Cooldown": 0.23, "Lifetime": 1.6, "Bounces": 0, "Restitution": 0, "Crater": 40 },
     "Bouncer": { "Name": "BOUNCER", "Sprite": "Ball", "Sound": "Boing", "Damage": 2, "Speed": 825, "Radius": 7, "Gravity": 680, "Cooldown": 0.35, "Lifetime": 2.7, "Bounces": 5, "Restitution": 0.94, "Crater": 56 }

@@ -19,7 +19,7 @@ internal sealed class MatchAudio : IDisposable
         }
     }
 
-    public MatchAudio(GameFiles files, JazzBank bank, Duel game)
+    public MatchAudio(GameFiles files, JazzBank bank, GameMenu menu)
     {
         InitAudioDevice();
         Available = IsAudioDeviceReady();
@@ -45,8 +45,10 @@ internal sealed class MatchAudio : IDisposable
             SetSoundVolume(sound, sample.Volume);
             samples.Add(sample, sound);
         }
-        game.PlayCue += cue => { if (!Muted) PlaySound(cues[cue]); };
-        game.PlaySample += sample => { if (!Muted) PlaySound(samples[sample]); };
+        void Play(CueRow cue) { if (!Muted) PlaySound(cues[cue]); }
+        menu.Click += () => Play(Cue.Change);
+        menu.Match.PlayCue += Play;
+        menu.Match.PlaySample += sample => { if (!Muted) PlaySound(samples[sample]); };
     }
 
     public void Dispose()

@@ -1,12 +1,20 @@
-# Ricochet Post
+# Ricochet Post - local alpha
 
 Fire off the right edge of Soldat's Arena 3 and watch the left.
 
-Choose Jazz or Spaz for a two-player duel on one screen, then lock in with **F** and **Enter** (or **A** on each controller). Shoot through the floor to escape, or dash into an incoming shot to send it back and race to five knockouts.
+Open `play\local\RicochetPost.exe` on Windows. Choose **Solo vs CPU** to practice or **Two players** for a shared-screen duel. In solo, use **CPU fighter** to pick your rival before selecting **Easy**, **Hard** or **Cracked**. Pick Jazz or Spaz, then press **F** for P1 and **Enter** for P2, or **A** on a controller. Both players can pick the same fighter. No server or online matchmaking is involved.
 
-## Playing locally
+## Set up a match
 
-Open `play\local\RicochetPost.exe` on Windows. Both players can pick the same fighter. This is local PvP: one game window, no server or online matchmaking.
+Use the arrow keys, WASD or a controller to move through the menus. Press **Enter / F / A on a controller** to select and **Esc / B on a controller** to go back. You can also click a row or its left and right arrows.
+
+**Arena** previews the layout, starting positions and enabled pickups. Type a seed from `0001` to `9999` to replay a generated layout, or `0000` for Arena 3. Press **R** or controller **Y** to roll a new map from the main menu, arena preview or CPU screen.
+
+**Settings** lets you change the points to win, starting lives, health, respawns, movement and dash timing. Switch between Mixed, Blaster only and Bouncer only, tune each shot's damage, speed and dig radius, or change when ammo and shields appear. Set a pickup's respawn to **Off** to remove it. In a single-weapon match, ammo is unlimited and ammo packs disappear.
+
+Use left and right to adjust a rule. Select it to reset just that value, or choose **Reset all rules**. Changes last until you quit. Editing rules while paused leaves the current match alone until you restart or start another one. **Sound** and **Fullscreen** change immediately: left turns them off, right turns them on.
+
+## In the arena
 
 | | Choose / move | Ready / fire | Jump | Dash | Aim |
 |---|---|---|---|---|---|
@@ -14,15 +22,15 @@ Open `play\local\RicochetPost.exe` on Windows. Both players can pick the same fi
 | P2 | Left / Right | Enter | Right Shift | Right Ctrl | Up / Down |
 | Controller | D-pad or left stick | A to ready, X or RT to fire | A or LB | B | Right stick |
 
-One connected controller goes to P2; two controllers work together. Hold jump to glide as Jazz, or tap it again in midair as Spaz. Hold fire for automatic aim along the shortest route, including through a screen edge. Aim up or down to override it; P1 can also hold the left mouse button to aim and fire freely.
+One controller goes to P1 in solo or P2 in a two-player duel. Two controllers work together. Hold jump to glide as Jazz, or tap it again in midair as Spaz. Hold fire to track your rival, even through a screen edge. Aim up or down to override it; P1 can also hold the left mouse button to aim and fire freely.
 
-Follow the yellow arrows to run out one side or fall through the bottom and come back at the top. Players and shots keep their momentum. You can blast tunnels through the terrain and cut the striped runways out from under a rival. The gold line under your player tag means your dash is ready to return one shot.
+Follow the yellow arrows to run out one side or fall through the bottom and come back at the top. Players and shots keep their momentum. Fire down to cut through a striped runway. The riveted blue steel never breaks, so there's always somewhere to land. When the line under your tag turns gold, dash into an incoming shot to send it back.
 
-Each fighter starts with four health. A blaster hit costs one. Jump around the outside of the upper platform for six Bouncers that bank off terrain and hit for two, or drop down the middle for a 3.5-second shield.
+By default, each fighter starts with four health and one life. A Blaster hit costs one. Grab the upper ammo pack for six Bouncers that bank off terrain and hit for two, or drop down the middle for a 3.5-second shield. Leave the shield pickup before trying to collect it again.
 
-The arena rebuilds for each point. A simultaneous knockout scores nothing: replay on the roof with one Bouncer each. Players swap ends after every scored point, even across rematches. After a win, release and press fire to pick again.
+Take your rival's last life to score. Terrain damage lasts between lives, then the arena rebuilds for the next point. A simultaneous last-life knockout scores nothing: replay on the roof, then on split steel ledges across the screen edge if you tie again. Players swap ends after each scored point, even across rematches.
 
-**Esc / Start** pauses or resumes. **Backspace / B** while paused returns to character selection. **Esc** at selection quits. **F11** toggles fullscreen, **M** toggles sound and **F8** during a fight saves just the game image under `captures` beside the executable.
+First to five points wins by default. Choose **Rematch** to keep the map or **New map + rematch** for a fresh one with the same fighters. **Esc / Start** pauses or resumes. **F11** toggles fullscreen, **M** toggles sound and **F8** during a fight saves just the game image under `captures` beside the executable.
 
 ## Required local copies
 
@@ -32,6 +40,6 @@ For a source checkout, copy `play\games.example.json` to `play\games.local.json`
 
 Build with the .NET 10 SDK and Node.js 24.2 or newer using `dotnet build .\game\RicochetPost.csproj -c Release -o .\play\local`. The build checks `sheets\` against the two installations and generates typed game data. Run `node --test .\tests\preflight.test.mjs` and `dotnet test .\tests\Duel.Tests.csproj -c Release` for windowless checks.
 
-`.\play\local\RicochetPost.exe --playtest .\play\replay` runs the actual renderer in a hidden, muted window and saves game-only images of the moves, terrain damage, wraparound and scoring. It uses scripted inputs, not the Windows mouse or keyboard.
+`.\play\local\RicochetPost.exe --playtest .\play\replay` runs the actual renderer in a hidden, muted window and saves game-only images of the menus, generated arenas, CPU match, extra lives, rematch, terrain damage and wraparound scoring. It uses scripted inputs, not the Windows mouse or keyboard.
 
 Personal prototype by Ofekw, built with [Raylib-cs](https://github.com/raylib-cs/raylib-cs) and [raylib](https://www.raylib.com/) (zlib). Not a Melty release. The intended remix terms are MIT for original code and CC BY 4.0 for future original art, not for either game's content. Replace the prototype art and confirm rights before distributing anything.
