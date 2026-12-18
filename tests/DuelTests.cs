@@ -590,4 +590,36 @@ public class DuelTests
         Assert.True(game.One.Health < game.Round.Hearts);
         Assert.Equal(game.Round.Hearts, game.Two.Health);
     }
+
+    [Fact]
+    public void FiringTheJetDownCanLiftYouButLeavesTheOtherRunwayOutOfRange()
+    {
+        var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.FurnaceOnly });
+        float start = game.One.Position.Y;
+        for (int i = 0; i < 50; i++)
+            game.Tick(new(Aim: Vector2.UnitY, Fire: true), new(Fire: true));
+        Assert.True(game.One.Position.Y < start - 60);
+        Assert.True(game.One.Velocity.Y < 0);
+        for (int i = 0; i < 60; i++) game.Tick(default, default);
+        Assert.Empty(game.Shots);
+        Assert.Equal(game.Round.Hearts, game.One.Health);
+    }
+
+    [Fact]
+    public void SprayFansUnderSustainedFireButReleasingResetsTheNextShot()
+    {
+        var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.SprayOnly });
+        var held = new Controls(Aim: -Vector2.UnitX, Fire: true);
+        for (int i = 0; i < 26; i++) game.Tick(held, default);
+        Assert.Equal(3, game.Shots.Count);
+        Assert.Contains(game.Shots, shot => shot.Velocity.Y > 0);
+        Assert.Contains(game.Shots, shot => shot.Velocity.Y < 0);
+        for (int i = 0; i < 15; i++) game.Tick(held, default);
+        Assert.DoesNotContain(game.Shots, shot => shot.Age < 0.12f);
+        for (int i = 0; i < 24; i++) game.Tick(default, default);
+        game.Tick(held, default);
+        for (int i = 0; i < 12; i++) game.Tick(default, default);
+        game.Tick(held, default);
+        Assert.Equal(0, game.Shots[^1].Velocity.Y);
+    }
 }

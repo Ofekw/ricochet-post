@@ -39,6 +39,8 @@ In Mixed, the left steel runway offers a limited weapon. The map seed sets the f
 | `0000` | Fork | Fire four three-way volleys. Each shot can bank once. |
 | `0001` | Rime | Slow a runner for 0.85 seconds. Dash to break the chill. |
 | `0002` | Hound | Send a guided shot after your rival. A dash can turn it back on you. |
+| `0003` | Furnace | Fire down to lift off. The short jet works best up close. |
+| `0004` | Spray | Tap for a straight shot or hold to fan three shots, then pause between bursts. |
 
 The right runway holds **Relay**: for five seconds, the dash refills twice as fast. Return a shot while Relay is active and you can dash again as soon as that dash ends.
 

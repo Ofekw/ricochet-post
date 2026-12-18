@@ -19,7 +19,9 @@
     "Bouncer": { "Name": "BOUNCER", "Sprite": "Ball", "Sound": "Boing", "Damage": 2, "Speed": 825, "Radius": 7, "Gravity": 680, "Cooldown": 0.35, "Lifetime": 2.7, "Bounces": 5, "Restitution": 0.94, "Crater": 56 },
     "Fork": { "Name": "FORK", "Sprite": "Bolt", "Sound": "Zap", "Damage": 1, "Speed": 930, "Radius": 5, "Gravity": 0, "Cooldown": 0.46, "Lifetime": 1.24, "Bounces": 1, "Restitution": 0.9, "Crater": 24 },
     "Rime": { "Name": "RIME", "Sprite": "Bubble", "Sound": "Boing", "Damage": 1, "Speed": 805, "Radius": 6, "Gravity": 0, "Cooldown": 0.55, "Lifetime": 1.55, "Bounces": 1, "Restitution": 0.96, "Crater": 18 },
-    "Hound": { "Name": "HOUND", "Sprite": "Ball", "Sound": "Boing", "Damage": 2, "Speed": 650, "Radius": 6, "Gravity": 0, "Cooldown": 0.76, "Lifetime": 2.1, "Bounces": 0, "Restitution": 0, "Crater": 32 }
+    "Hound": { "Name": "HOUND", "Sprite": "Ball", "Sound": "Boing", "Damage": 2, "Speed": 650, "Radius": 6, "Gravity": 0, "Cooldown": 0.76, "Lifetime": 2.1, "Bounces": 0, "Restitution": 0, "Crater": 32 },
+    "Furnace": { "Name": "FURNACE", "Sprite": "Bolt", "Sound": "Zap", "Damage": 1, "Speed": 710, "Radius": 10, "Gravity": 0, "Cooldown": 0.1, "Lifetime": 0.41, "Bounces": 0, "Restitution": 0, "Crater": 24 },
+    "Spray": { "Name": "SPRAY", "Sprite": "Bolt", "Sound": "Zap", "Damage": 1, "Speed": 1180, "Radius": 4, "Gravity": 0, "Cooldown": 0.095, "Lifetime": 0.88, "Bounces": 0, "Restitution": 0, "Crater": 16 }
   },
   "Station": {
     "Ammo": { "SpawnKind": 15, "Delay": 0, "Respawn": 7, "Choice": 0 },
@@ -33,6 +35,8 @@
     "Fork": { "Name": "FORK", "Icon": "Bolt", "Station": "Crate", "Size": 3, "Rounds": 4 },
     "Rime": { "Name": "RIME", "Icon": "Bubble", "Station": "Crate", "Size": 3, "Rounds": 4 },
     "Hound": { "Name": "HOUND", "Icon": "Ball", "Station": "Crate", "Size": 2.6, "Rounds": 3 },
+    "Furnace": { "Name": "FURNACE", "Icon": "Bolt", "Station": "Crate", "Size": 3, "Rounds": 15 },
+    "Spray": { "Name": "SPRAY", "Icon": "Ammo", "Station": "Crate", "Size": 2.5, "Rounds": 12 },
     "Relay": { "Name": "RELAY", "Icon": "Bubble", "Station": "Power", "Size": 3, "Rounds": 0 }
   },
   "Rules": {

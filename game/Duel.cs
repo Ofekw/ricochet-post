@@ -94,6 +94,7 @@ public sealed class Player(SeatRow seat)
     internal Controls Previous { get; set; }
     private float grace, buffered, cooldown, dashSpeed;
     private bool parried;
+    private int burst;
 
     internal void Configure(GameSettings settings, RulesRow rules, FighterRow? pick = null)
     {
@@ -110,6 +111,7 @@ public sealed class Player(SeatRow seat)
     {
         Ammo = magazine == weapon ? Math.Max(Ammo, rounds) : rounds;
         magazine = weapon;
+        burst = 0;
     }
 
     internal float ClaimDistance(PickupRow item, Vector2 position)
@@ -141,7 +143,7 @@ public sealed class Player(SeatRow seat)
 
     internal void ClearBonuses()
     {
-        Ammo = 0;
+        burst = Ammo = 0;
         Power = null;
         PowerTime = Chill = 0;
         Protect(0);
@@ -194,6 +196,7 @@ public sealed class Player(SeatRow seat)
         HitTime = Math.Max(0, HitTime - Duel.Step);
         Flash = Math.Max(0, Flash - Duel.Step);
         cooldown = Math.Max(0, cooldown - Duel.Step);
+        if (!input.Fire || Dashing) burst = 0;
         if (Dashing)
         {
             Aim = Vector2.UnitX * Math.Sign(dashSpeed);
@@ -206,6 +209,15 @@ public sealed class Player(SeatRow seat)
         if (Ammo > 0) Ammo--;
         cooldown = weapon.Cooldown;
         Flash = Screen.Shared.Flash;
+        if (weapon == Weapon.Furnace && Aim.Y > 0 && Velocity.Y > -motion.Jump)
+            Velocity = Velocity with { Y = Math.Max(-motion.Jump, Velocity.Y - 290 * Aim.Y) };
+        if (weapon == Weapon.Spray)
+        {
+            float angle = burst switch { 0 => 0, 1 => -0.075f, _ => 0.075f };
+            burst = (burst + 1) % 3;
+            if (burst == 0) cooldown *= 3;
+            return new(this, weapon, Aim.X < 0 ? -angle : angle);
+        }
         return new(this, weapon);
     }
 
