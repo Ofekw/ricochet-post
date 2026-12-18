@@ -1,3 +1,4 @@
+using System.Numerics;
 using Raylib_cs;
 using static Raylib_cs.Raylib;
 using static RicochetPost.Sheets;
@@ -51,13 +52,16 @@ internal sealed partial class StageView
                     if (depth == 0)
                         slope = !Solid(x, y - Lip) && !UnderSteel(x, y)
                             && Solid(x - run, y + rise) && Solid(x + run, y + rise);
-                    if (y % cell < Lip && Solid(x, y + Lip) && !UnderSteel(x, y - y % cell))
-                        ImageDrawPixel(ref paint, x, h + TrimHeight + y / cell * Lip + y % cell, PaperEdge);
+                    // Stretch each complete band of a cut face, never a sliver at the underside.
+                    int inset = y % cell;
+                    const int band = FacingDepth / Lip;
+                    bool bottom = !Solid(x, y + 4);
+                    if (!bottom && inset < FacingDepth && inset % band == band - 1 &&
+                        depth > inset && !UnderSteel(x, y - inset))
+                        ImageDrawPixel(ref paint, x, h + TrimHeight + y / cell * Lip + inset / band, Facing(inset));
                     Color shade;
-                    if (slope && depth < Lip) shade = PaperEdge;
-                    else if (!Solid(x, y + 4)) shade = Ink;
-                    else if (slope && depth < 9) shade = Brick;
-                    else if (slope && depth < 16) shade = new Color(134, 65, 60);
+                    if (slope && depth < FacingDepth && (!bottom || depth < Lip)) shade = Facing(depth);
+                    else if (bottom) shade = Ink;
                     else if (!Solid(x - 3, y) || !Solid(x + 3, y)) shade = Ink;
                     else shade = Stone(x, y);
                     ImageDrawPixel(ref paint, x, y, shade);
@@ -66,14 +70,17 @@ internal sealed partial class StageView
                 }
             }
             // Steel is permanent. Its slots in the cut strip can instead mute the
-            // flange directly under rock, until that covering cell is dug away.
+            // flanges beneath rock without hiding the rivets in between.
             foreach (var ledge in Landing.All)
             {
                 int y = h + TrimHeight + ledge.Y / cell * Lip;
                 for (int x = ledge.X; x < ledge.X + ledge.Width; x++)
                 {
-                    var edge = Solid(x, (ledge.Y + h - 1) % h) ? new Color(50, 73, 112) : PaperEdge;
-                    ImageDrawRectangle(ref paint, x, y, 1, Lip, edge);
+                    // A shallow slope can cover the flange between raster samples.
+                    if (!Solid(x, (ledge.Y + h - 1) % h) && !Occupied(arena, x, ledge.Y - 1)) continue;
+                    ImageDrawPixel(ref paint, x, y, Ink);
+                    ImageDrawPixel(ref paint, x, y + 1, Fade(Ink, 0.26f));
+                    ImageDrawPixel(ref paint, x, y + 2, Fade(Ink, 0.66f));
                 }
             }
             ImageAlphaPremultiply(ref paint);
@@ -86,6 +93,22 @@ internal sealed partial class StageView
             UnloadImage(paint);
             UnloadImage(stencil);
         }
+    }
+
+    private const int FacingDepth = 16;
+    private static Color Facing(int depth) => depth < Lip ? PaperEdge : depth < 9 ? Brick : new Color(134, 65, 60);
+
+    private static bool Occupied(Arena arena, int x, int y) =>
+        arena.Contact(Arena.Origin + new Vector2(x + 0.5f, y + 0.5f), 0.5f, false, out _);
+
+    private bool FitsCut(int x, int y, int width)
+    {
+        float radius = Motion.Arena.Radius;
+        if (width >= 2 * radius) return true;
+
+        // A step is usable from either open side. Check for pinching walls at body height.
+        int body = y - Math.Min(TerrainGrid.Cell, (int)MathF.Ceiling(radius));
+        return !Occupied(arena, x - 1, body) || !Occupied(arena, x + width, body);
     }
 
     private static Color Stone(int x, int y)

@@ -6,7 +6,7 @@ namespace RicochetPost;
 
 internal sealed partial class StageView
 {
-    private readonly record struct Chip(int Edge, int Row, int Side, Tile Material, float Born);
+    private readonly record struct Chip(int Edge, int Row, int Side, int Kick, Tile Material, float Born);
 
     private readonly bool[] hasStone = new bool[TerrainGrid.Columns * TerrainGrid.Rows];
     private readonly Tile[] previousTiles = new Tile[TerrainGrid.Columns * TerrainGrid.Rows];
@@ -46,6 +46,24 @@ internal sealed partial class StageView
     private bool Breakable(Tile tile, int index) =>
         tile is Tile.Brick or Tile.Deck || (tile == Tile.Map && hasStone[index]);
 
+    private static int RunwayKick(TerrainGrid ground, int x, int row, int bank, Tile material)
+    {
+        if (row == 0 || row + 1 == TerrainGrid.Rows || ground[bank, row] != material ||
+            ground[x, row - 1] != Tile.Open || ground[x, row + 1] != Tile.Open) return 0;
+        if (material == Tile.Deck)
+            return ground[bank, row - 1] == Tile.Open && ground[bank, row + 1] == Tile.Brick ? -1 : 0;
+        if (material != Tile.Brick || ground[bank, row + 1] != Tile.Open) return 0;
+
+        // Kick out the underside only if this cut opens all the way through
+        // a brick-backed runway. An isolated shelf keeps its small chips.
+        while (row > 0 && ground[bank, row] == Tile.Brick)
+        {
+            row--;
+            if (ground[x, row] != Tile.Open) return 0;
+        }
+        return ground[bank, row] == Tile.Deck ? 1 : 0;
+    }
+
     private void DrawChips(float clock)
     {
         // A steel impact can also report Chip. Only throw from a lost solid
@@ -68,7 +86,8 @@ internal sealed partial class StageView
             if (reset || !Breakable(old, id)) continue;
             void ThrowChip(int edge, int side)
             {
-                chips[nextChip] = new(edge, row, side, old, clock);
+                int kick = RunwayKick(ground, x, row, x + side, old);
+                chips[nextChip] = new(edge, row, side, kick, old, clock);
                 nextChip = (nextChip + 1) % chips.Length;
             }
             if (x > 0 && Breakable(ground[x - 1, row], id - 1)) ThrowChip(x, -1);
@@ -82,17 +101,34 @@ internal sealed partial class StageView
 
         foreach (var chip in chips)
         {
-            float t = (clock - chip.Born) / ScreenSize.Trail;
+            float t = (clock - chip.Born) / (chip.Kick == 0 ? ScreenSize.Trail : ScreenSize.Flash);
             if (chip.Side == 0 || t >= 1) continue;
             int variant = (chip.Edge + 3 * chip.Row) % 7;
-            float lift = chip.Row % 2 == 0 ? 134 + variant * 6 : -18 - variant * 5;
-            float x = chip.Edge * TerrainGrid.Cell + chip.Side * (16 + t * (82 + variant * 7));
-            float y = (chip.Row + 0.5f) * TerrainGrid.Cell + t * (93 * t - lift);
+            float spread, drop, scale;
+            float fade = t * t;
+            if (chip.Kick == 0)
+            {
+                float lift = chip.Row % 2 == 0 ? 134 + variant * 6 : -18 - variant * 5;
+                spread = 16 + t * (82 + variant * 7);
+                drop = t * (93 * t - lift);
+                scale = 1.12f - 0.28f * t;
+            }
+            else
+            {
+                // Start a half diagonal outside the cut, even at full size.
+                spread = 30 + t * (72 + variant * 3);
+                drop = chip.Kick < 0
+                    ? -16 - t * (120 + variant * 4 - 88 * t)
+                    : 18 + t * (50 + variant * 3 + 30 * t);
+                scale = 2.1f - 0.8f * t * t;
+                fade *= fade;
+            }
+            float x = chip.Edge * TerrainGrid.Cell + chip.Side * spread;
+            float y = (chip.Row + 0.5f) * TerrainGrid.Cell + drop;
             float angle = chip.Side * (24 + variant * 19 + 250 * t);
-            float scale = 1.12f - 0.28f * t;
             int u = chip.Material switch { Tile.Deck => DeckChip, Tile.Brick => ParcelChip, _ => StoneChip };
             DrawTexturePro(map.Texture, Source(u, ChipTop, 22, 18), new(x, y, 22 * scale, 18 * scale),
-                new Vector2(11, 9) * scale, angle, Fade(Color.White, 1 - t * t));
+                new Vector2(11, 9) * scale, angle, Fade(Color.White, 1 - fade));
         }
     }
 }

@@ -145,10 +145,13 @@ internal sealed partial class StageView : IDisposable
                 {
                     DrawCourse(tile, x, row, width, exposed);
                 }
-                if ((tile == Tile.Map && exposed) || (tile == Tile.Steel && !exposed))
+                if ((tile == Tile.Map && exposed && FitsCut(x, y, width)) || (tile == Tile.Steel && !exposed))
                 {
                     int cut = ScreenSize.Height + TrimHeight + row * Lip;
-                    DrawTextureRec(map.Texture, Source(x, cut, width, Lip), new(x, y), Color.White);
+                    int bands = tile == Tile.Steel ? 3 : Lip;
+                    int height = tile == Tile.Steel ? cell : Math.Min(cell, FacingDepth);
+                    DrawTexturePro(map.Texture, Source(x, cut, width, bands), new(x, y, width, height),
+                        Vector2.Zero, 0, Color.White);
                 }
             }
         }
