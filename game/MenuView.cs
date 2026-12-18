@@ -88,6 +88,7 @@ internal sealed partial class MatchView
         }
         DrawRectangle(0, 0, Size.Width, Size.Height, Fade(Ink, 0.89f));
         if (menu.Page is MenuPage.Home or MenuPage.Cpu or MenuPage.Map) Setup();
+        else if (menu.Page == MenuPage.Help) Help();
         else OtherMenus();
         Prompts(pad);
         if (!audio.Available || menu.Muted)
@@ -102,7 +103,6 @@ internal sealed partial class MatchView
             MenuPage.Rules => ("SETTINGS   /   HOUSE RULES", menu.Section.Name),
             MenuPage.Pause => (menu.MapName, "Paused"),
             MenuPage.Finish when game.Winner is { } winner => (menu.MapName, $"{Label(winner)} wins"),
-            MenuPage.Help => ("CONTROLS   /   ONE SCREEN", "How to play"),
             MenuPage.Reset => ("SETTINGS   /   HOUSE RULES", "Reset rules?"),
             MenuPage.Quit => (Size.Title.ToUpperInvariant(), "Quit game?"),
             _ => throw new InvalidOperationException($"No menu for {menu.Page}.")
@@ -125,9 +125,6 @@ internal sealed partial class MatchView
             case MenuPage.Finish:
                 MatchSummary();
                 break;
-            case MenuPage.Help:
-                Help();
-                break;
             case MenuPage.Quit:
             case MenuPage.Reset:
                 Paragraph(menu.Page == MenuPage.Quit ? "Close the game and return to the desktop?"
@@ -135,8 +132,7 @@ internal sealed partial class MatchView
                     1154, 450, 570, 36, Paper);
                 break;
         }
-        if (menu.Page != MenuPage.Help)
-            Paragraph(menu.Selected.Hint, 800, 765, 1440, 25, Paper);
+        Paragraph(menu.Selected.Hint, 800, 765, 1440, 25, Paper);
     }
 
     private void Ribbon(Rectangle box, bool focus)
@@ -241,8 +237,8 @@ internal sealed partial class MatchView
     private void Adjuster(MenuItem row, Rectangle box, Color tint)
     {
         float x = box.X + box.Width - ValueWidth / 2, y = box.Y + box.Height / 2;
-        Chevron(new(Arrow(box, false).X + 30, y), -Vector2.UnitX, 11, tint);
-        Chevron(new(Arrow(box, true).X + 30, y), Vector2.UnitX, 11, tint);
+        Chevron(new(Arrow(menu, box, false).X + 30, y), -Vector2.UnitX, 11, tint);
+        Chevron(new(Arrow(menu, box, true).X + 30, y), Vector2.UnitX, 11, tint);
         if (row.Choice == Choice.Solo)
         {
             Text("VS CPU", x, y - 19, 25, tint);
@@ -256,6 +252,7 @@ internal sealed partial class MatchView
         string action = menu.Page switch
         {
             MenuPage.Home when menu.Selected.Choice == Choice.Solo => "Next",
+            MenuPage.Help => "Next tip",
             MenuPage.Rules => "Reset one",
             MenuPage.Map when menu.Selected.Choice == Choice.Seed => "Keep map",
             MenuPage.Cpu => menu.Selected.Adjustable ? "Switch" : "Pick P1",
@@ -282,8 +279,9 @@ internal sealed partial class MatchView
             }
             Line(label, Prompt(menu, second).X + 68, y, 34, 139, Paper);
         }
-        Pair(MenuKey.Up, MenuKey.Down, "Move");
-        if (menu.Selected.Adjustable)
+        if (menu.Page != MenuPage.Help) Pair(MenuKey.Up, MenuKey.Down, "Move");
+        if (menu.Page == MenuPage.Help) Pair(MenuKey.Left, MenuKey.Right, "Tips");
+        else if (menu.Selected.Adjustable)
             Pair(MenuKey.Left, MenuKey.Right, menu.Selected.Choice == Choice.Solo ? "CPU level" : "Change");
         float start = Prompt(menu, MenuKey.Accept).X + 58;
         if (pad) Keycap(start, y, 48, Button(Buttons.Jump), true);
@@ -411,31 +409,4 @@ internal sealed partial class MatchView
         Text($"FIRST TO {game.Round.Target}    /    {menu.MapName}", 1158, 643, 28, Paper);
     }
 
-    private void Help()
-    {
-        var p1 = Seat.One;
-        var p2 = Seat.Two;
-        void Row(int y, string action, string one, string two, string pad)
-        {
-            Line(action, 105, y, 26, 154, Steel);
-            Text(one, 335, y, 25, Cyan);
-            Text(two, 492, y, 25, Pink);
-            Text(pad, 660, y, 25, Paper);
-        }
-        Row(223, "", p1.Label, p2.Label, "PAD");
-        Row(273, "MOVE", $"{Key(p1.Left)} / {Key(p1.Right)}", "ARROWS", "L STICK");
-        Row(323, "READY", Key(p1.Fire), Key(p2.Fire), Button(Buttons.Jump));
-        Row(373, "FIRE", Key(p1.Fire), Key(p2.Fire), $"{Button(Buttons.Fire)} / {Button(Buttons.Trigger)}");
-        Row(423, "AIM", $"{Key(p1.Up)} / {Key(p1.Down)}", "UP / DOWN", "R STICK");
-        Row(473, "JUMP", Key(p1.Jump), Key(p2.Jump), $"{Button(Buttons.Jump)} / {Button(Buttons.AltJump)}");
-        Row(523, "DASH", Key(p1.Dash), Key(p2.Dash), Button(Buttons.Dash));
-        Paragraph("One pad controls P1 in solo or P2 in a local duel. Esc or Start pauses the match.", 410, 608, 624, 25, Paper);
-        int y = 116;
-        foreach (var tip in Guide.All)
-        {
-            Text(tip.Name, 1160, y, 36, Gold, true);
-            Paragraph(tip.Hint, 1160, y + 60, 675, 25, Paper);
-            y += 139;
-        }
-    }
 }

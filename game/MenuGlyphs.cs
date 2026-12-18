@@ -15,19 +15,21 @@ internal sealed partial class MatchView
         DrawLineEx(heel - wing, tip, size * 0.5f, tint);
     }
 
-    private void Keycap(float x, float y, float width, string label, bool pad = false)
+    private void Keycap(float x, float y, float width, string label, bool pad = false, Color? tint = null)
     {
+        var fill = tint ?? Paper;
+        var shadow = tint is { } color ? Fade(color, 0.55f) : Steel;
         if (pad)
         {
-            DrawCircleV(new(x, y + 4), 25, Steel);
-            DrawCircleV(new(x, y), 25, Paper);
+            DrawCircleV(new(x, y + 4), 25, shadow);
+            DrawCircleV(new(x, y), 25, fill);
         }
         else
         {
-            DrawRectangleRounded(new(x - width / 2, y - 18, width, 45), 0.29f, 4, Steel);
-            DrawRectangleRounded(new(x - width / 2, y - 23, width, 45), 0.29f, 4, Paper);
+            DrawRectangleRounded(new(x - width / 2, y - 18, width, 45), 0.29f, 4, shadow);
+            DrawRectangleRounded(new(x - width / 2, y - 23, width, 45), 0.29f, 4, fill);
         }
-        if (label.Length > 0) Text(label, x, y, 32, Ink);
+        if (label.Length > 0) Line(label, x, y, 32, width - 9, Ink, center: true);
     }
 
     private static void MailMark(float x, float y)

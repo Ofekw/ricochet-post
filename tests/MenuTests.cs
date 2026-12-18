@@ -7,6 +7,22 @@ public class MenuTests
     private readonly Arena arena = Arena.Load(GameFiles.Open([]));
 
     [Fact]
+    public void PlayTipsCycleInBothDirectionsAndReturnToTheCallingMenu()
+    {
+        var menu = new GameMenu(arena);
+        Choose(menu, Choice.Controls.Name);
+        Assert.Equal(Guide.Aim.Name, menu.Selected.Name);
+        menu.Navigate(MenuKey.Left);
+        Assert.Equal(Guide.Score.Name, menu.Selected.Name);
+        menu.Navigate(MenuKey.Accept);
+        Assert.Equal(Guide.Aim.Name, menu.Selected.Name);
+        menu.Navigate(MenuKey.Right);
+        Assert.Equal(Guide.Wrap.Name, menu.Selected.Name);
+        menu.Navigate(MenuKey.Back);
+        Assert.Equal(Choice.Controls.Name, menu.Selected.Name);
+    }
+
+    [Fact]
     public void SoloArrowsSetTheDifficultyThatOpensAndStarts()
     {
         var menu = new GameMenu(arena);

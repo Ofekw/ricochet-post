@@ -75,14 +75,15 @@ public sealed class GameMenu
             }
         }
         else if (items.Count == 0) return;
-        else if (key is MenuKey.Up or MenuKey.Down)
-            Cursor = (Cursor + (key == MenuKey.Down ? 1 : -1) + items.Count) % items.Count;
+        else if (key is MenuKey.Up or MenuKey.Down) Move(key == MenuKey.Down ? 1 : -1);
         else if (key == MenuKey.Accept) Selected.Press();
         else if (Selected.Adjustable) Selected.Adjust(key == MenuKey.Right ? 1 : -1);
         else return;
         if (wasPaused && Page == MenuPage.Play) (heldOne, heldTwo) = (one, two);
         Click?.Invoke();
     }
+
+    private void Move(int step) => Focus((Cursor + step + items.Count) % items.Count);
 
     public void Focus(int index)
     {
@@ -247,7 +248,8 @@ public sealed class GameMenu
                 Add(Choice.Reset, () => { Settings.Reset(); Back(); });
                 break;
             case MenuPage.Help:
-                Add(Choice.Done, Back);
+                foreach (var tip in Guide.All)
+                    items.Add(new(tip.Name, tip.Hint, () => Move(1), null, Move));
                 break;
             case MenuPage.Quit:
                 Add(Choice.Cancel, Back);

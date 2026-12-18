@@ -10,6 +10,8 @@ Choose **Solo** to practice or **Local 2P** for a shared-screen duel. On Solo, p
 
 Use the arrow keys, WASD or a controller to move through the menus. Press **Enter / F / A on a controller** to select and **Esc / B on a controller** to go back. You can also click a row, its arrows, the bottom controls or the arena postcard.
 
+Open **How to play** from home or while paused to see both keyboard layouts and the controller bindings. Select to advance the animated tip, use left or right to cycle, or go back to the menu you came from.
+
 **Arena** previews the layout, starting positions and enabled pickups. Type a seed from `0001` to `9999` to replay a generated layout, or `0000` for Arena 3. Press **R** or controller **Y** to roll a new map from the main menu, arena preview or CPU screen.
 
 **Settings** lets you change the points to win, starting lives, health, respawns, movement and dash timing. **Loadout** switches between Mixed and unlimited use of any one weapon. A single-weapon match hides both weapon packs. Tune Blaster and Bouncer damage, speed and dig radius, or set a pickup's respawn to **Off** to remove it.

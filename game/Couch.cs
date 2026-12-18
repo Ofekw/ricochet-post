@@ -111,8 +111,8 @@ public sealed class MenuInput
             if (!postcard && !Inside(row)) continue;
             menu.Focus(i);
             if (!click) return false;
-            var action = menu.Selected.Adjustable && Inside(MenuLayout.Arrow(row, false)) ? MenuKey.Left
-                : menu.Selected.Adjustable && Inside(MenuLayout.Arrow(row, true)) ? MenuKey.Right
+            var action = menu.Selected.Adjustable && Inside(MenuLayout.Arrow(menu, row, false)) ? MenuKey.Left
+                : menu.Selected.Adjustable && Inside(MenuLayout.Arrow(menu, row, true)) ? MenuKey.Right
                 : MenuKey.Accept;
             menu.Navigate(action, new(Fire: true));
             return true;

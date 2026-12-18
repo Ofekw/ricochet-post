@@ -23,11 +23,11 @@
     "Shuffle": { "Name": "New map + rematch", "Hint": "Keep the fighters and rules. Play the next match on a fresh layout." }
   },
   "Guide": {
-    "Aim": { "Name": "AUTO AIM", "Hint": "Hold fire to track your rival. Aim up or down to override it. P1 can also click to aim and fire." },
-    "Wrap": { "Name": "CROSS THE EDGE", "Hint": "Follow gold arrows off a side or drop through a shaft. Shots take the same shortcuts." },
+    "Aim": { "Name": "AUTO AIM", "Hint": "Hold fire to track a rival. Aim up or down to override. P1 can click to aim and fire." },
+    "Wrap": { "Name": "CROSS THE EDGE", "Hint": "Run or shoot past a gold arrow to wrap around. Drop through a shaft to come out on top." },
     "Return": { "Name": "RETURN A SHOT", "Hint": "Dash into a shot to send it back. A gold line under your tag means dash is ready." },
-    "Dig": { "Name": "CUT A ROUTE", "Hint": "Fire down to dig. Pale blue riveted steel never breaks. The arena rebuilds after each point." },
-    "Score": { "Name": "TAKE THE POINT", "Hint": "Take the last life to score. Tie once to fight on the roof, twice to fight across the edge." }
+    "Dig": { "Name": "CUT A ROUTE", "Hint": "Shoot down through stripes. Blue steel holds. The arena rebuilds after each point." },
+    "Score": { "Name": "TAKE THE POINT", "Hint": "Take the last life to score. Tie once to fight on the roof, twice to start on opposite edges." }
   },
   "Navigation": {
     "Couch": { "InitialDelay": 0.34, "Repeat": 0.095, "Threshold": 0.6, "Shuffle": "R", "PadShuffle": "RightFaceUp" }
