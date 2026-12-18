@@ -32,7 +32,7 @@ One controller goes to P1 in solo or P2 in a two-player duel. Two controllers wo
 
 Follow the gold gates to run out one side or fall through the bottom and come back at the top. Players and shots keep their momentum. Light rims mark landing surfaces. Fire down to cut through the orange striped deck or the stacked parcels on generated maps. The riveted blue steel never breaks, so there's always somewhere to land. When the bar under your tag fills and the gold chevrons appear, dash into an incoming shot to send it back.
 
-Match the tag above your fighter to the hearts in the top corner. A cracked heart beside the tag marks a hit. In a multi-life match, the portrait beside the hearts counts remaining lives. The number under the flag between the scores is the target. Shot trails follow the shooter's color. Watch for matching marks at both edges when a shot crosses. The return stamp shows who sent the shot back and points in its new direction.
+Match the tag above your fighter to the hearts in the top corner. A cracked heart beside the tag marks a hit. In a multi-life match, the portrait beside the hearts counts remaining lives. The number under the flag between the scores is the target. Shot trails follow the shooter's color. Watch for matching marks at both edges when a shot crosses. A gold U-turn arrow flashes on the tag of the fighter who sent a shot back and points in its new direction.
 
 By default, each fighter starts with four health and one life. A Blaster hit costs one. Grab the upper ammo pack for six Bouncers that bank off terrain and hit for two, or drop down the middle for a 3.5-second shield. Leave the shield pickup before trying to collect it again.
 
@@ -58,7 +58,7 @@ The right runway cycles through powers. Set **Right power-up** in **Runway drops
 | First power on Cycle | Effect |
 |---|---|
 | `0000` Relay | Dash recharges twice as fast. Return a shot while you have Relay to dash again as soon as the current dash ends, even if Relay expires first. |
-| `0001` Rush | Hold fire for a shorter wait between shots. |
+| `0001` Rapid Fire | Hold fire for a shorter wait between shots. |
 | `0002` Patch | Walk over it while hurt to restore up to two hearts without losing a timed power. A one-heart match offers Relay instead. |
 | `0003` Vest | The two plates stop two damage in total. Bank shots and returns go through without spending a plate. |
 | `0004` Veil | Break your rival's auto-aim until you fire, dash or take a hit. They can still aim manually. |

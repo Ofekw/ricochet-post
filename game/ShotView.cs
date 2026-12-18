@@ -71,6 +71,30 @@ internal sealed partial class MatchView
         DrawLineEx(middle, end, 8, Fade(stroke.Tint, MathF.Sqrt(fade)));
     }
 
+    private void ContactLanes()
+    {
+        static bool Near(Player player, Shot shot) => (player.HitTime > 0 || player.Dashing)
+            && Arena.Delta(player.Position, shot.Position).LengthSquared() < 88 * 88;
+
+        Span<Vector2> copies = stackalloc Vector2[4];
+        foreach (var (shot, flight) in flights)
+        {
+            if (shot.Weapon.Id != nameof(Weapon.Blaster) || (!Near(game.One, shot) && !Near(game.Two, shot))) continue;
+            var back = flight.Tail - flight.At;
+            float length = back.Length();
+            if (length == 0) continue;
+            // Only the unturned, straight first leg leads all the way back to the muzzle.
+            float reach = !shot.Returned && shot.Bounces == 0 && shot.Weapon.Gravity == 0
+                ? length + Shot.StartOffset(shot.Weapon) : length;
+            back *= Math.Min(reach, 44) / length;
+            foreach (var at in Copies(flight.At, 56, copies))
+            {
+                DrawLineEx(at + back, at, 13, Ink);
+                DrawLineEx(at + back, at, 8, GetColor(shot.Owner.Seat.Tint));
+            }
+        }
+    }
+
     private static void Muzzle(Vector2 origin, Vector2 aim, Color tint, float kick)
     {
         var side = new Vector2(-aim.Y, aim.X);

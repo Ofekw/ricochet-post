@@ -44,6 +44,13 @@ public sealed class GameMenu
     public bool ExitRequested { get; private set; }
     public event Action? Click;
 
+    internal static string PickupLabel(string id, string? name = null) =>
+        id == "Rush" ? "RAPID FIRE" : name ?? id;
+
+    internal static string RuleValue(DialRow dial, float value) => dial.Unit == "power"
+        ? PickupLabel(Drop.Label(Station.Power, (int)value))
+        : GameSettings.Format(dial, value);
+
     public GameMenu(Arena arena)
     {
         this.arena = arena;
@@ -247,7 +254,7 @@ public sealed class GameMenu
             case MenuPage.Rules:
                 foreach (var dial in Dial.All.Where(d => d.Group == Section))
                     items.Add(new(dial.Label, dial.Hint, () => Settings[dial] = dial.Initial,
-                        () => GameSettings.Format(dial, Settings[dial]), step => Settings.Nudge(dial, step), dial));
+                        () => RuleValue(dial, Settings[dial]), step => Settings.Nudge(dial, step), dial));
                 break;
             case MenuPage.Reset:
                 Add(Choice.Cancel, Back);

@@ -107,7 +107,7 @@ internal sealed partial class MatchView
             int y = 322 + 62 * i;
             DrawRectangle(891, y - 31, width, 2, Fade(Steel, 0.18f));
             Line(dial.Label, 897, y, 32, 369, Paper);
-            Line(GameSettings.Format(dial, value).ToUpperInvariant(), 1528, y, 40, 248,
+            Line(GameMenu.RuleValue(dial, value).ToUpperInvariant(), 1528, y, 40, 248,
                 value == dial.Initial ? Cyan : Gold, true, right: true);
         }
         if (rules.Length > previewSlots)
@@ -122,7 +122,7 @@ internal sealed partial class MatchView
         Line(menu.Selected.Name.ToUpperInvariant(), center, 100, 62, 645, Paper, true, center: true);
         Line(menu.Selected.Value.ToUpperInvariant(), center, 233, 113, 645,
             value == dial.Initial ? Cyan : Gold, true, center: true);
-        string reset = $"Default: {GameSettings.Format(dial, dial.Initial)}";
+        string reset = $"Default: {GameMenu.RuleValue(dial, dial.Initial)}";
         var (id, hint) = RuleDetail(dial, value);
         if (id != null)
         {
@@ -144,8 +144,8 @@ internal sealed partial class MatchView
         DrawCircleV(new(Mark(value), y), 17, Gold);
         float start = Mark(dial.Initial);
         DrawTriangle(new(start - 12, y - 44), new(start, y - 26), new(start + 12, y - 44), Cyan);
-        Line(GameSettings.Format(dial, dial.Min), left, y + 58, 31, 272, Steel);
-        Line(GameSettings.Format(dial, dial.Max), left + width, y + 58, 31, 272, Steel, right: true);
+        Line(GameMenu.RuleValue(dial, dial.Min), left, y + 58, 31, 272, Steel);
+        Line(GameMenu.RuleValue(dial, dial.Max), left + width, y + 58, 31, 272, Steel, right: true);
         Line(reset, center, 505, 34, width, Cyan, center: true);
         Paragraph(hint, center, 651, 641, 33, Paper, 214);
     }

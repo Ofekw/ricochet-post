@@ -146,6 +146,7 @@ internal sealed partial class MatchView : IDisposable
             ShotTrails();
             DrawPlayer(game.One);
             DrawPlayer(game.Two);
+            ContactLanes();
             PlayerTags();
             ShotHeads();
             if (!game.Paused && game.Phase == Phase.Countdown)
@@ -346,6 +347,15 @@ internal sealed partial class MatchView : IDisposable
         foreach (var copy in Copies(pos, 110, stackalloc Vector2[4])) Body(player, copy, frame, tint, lift);
     }
 
+    private float Shoulder(Player player)
+    {
+        // Lean the silhouettes apart inside the two hit circles. Shadows, contacts and aim stay put.
+        if (game.One.Health == 0 || game.Two.Health == 0) return 0;
+        var gap = Arena.Delta(game.One.Position, game.Two.Position);
+        float shift = Math.Max(0, 19 - Math.Abs(gap.X) * 0.5f) * Math.Clamp((62 - Math.Abs(gap.Y)) / 40, 0, 1);
+        return MathF.CopySign(shift, player == game.One ? -gap.X : gap.X);
+    }
+
     private void Body(Player player, Vector2 pos, SpriteFrame frame, Color tint, float lift)
     {
         if (player.Grounded) DrawEllipse((int)pos.X, (int)(pos.Y + Motion.Arena.Radius), 23, 5, Fade(Ink, 0.72f));
@@ -371,20 +381,25 @@ internal sealed partial class MatchView : IDisposable
                 DrawLineEx(tip, tip - player.Aim * 14 + wing * 29, 7, Gold);
             }
         }
+        float lean = Shoulder(player);
         if (player.Shield > 0)
         {
-            DrawCircleV(pos, 39, Fade(tint, 0.2f));
-            DrawRing(pos, 36, 39, -90, -90 + 360 * player.Shield / player.ShieldDuration, 56, tint);
+            var center = pos + Vector2.UnitX * lean;
+            float radius = 39 - 0.4f * Math.Abs(lean);
+            DrawCircleV(center, radius, Fade(tint, 0.2f));
+            DrawRing(center, radius - 4, radius, -90, -90 + 360 * player.Shield / player.ShieldDuration, 56, tint);
             for (int i = 0; i < 4; i++)
             {
                 float angle = 4 * clock + MathF.PI / 2 * i;
-                var bubble = pos + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * 37;
+                var orbit = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+                if (lean * orbit.X < 0) continue;
+                var bubble = center + orbit * (radius - 2);
                 stage.Sprite(bank.Get(Art.Bubble).At(clock), bubble, 1.35f, centered: true, shadow: false);
             }
         }
         float flash = Math.Clamp((player.HitTime / game.Round.HitGrace - 0.55f) * 2, 0, 1);
         float kick = player.Dashing ? 0 : player.Flash / Size.Flash;
-        var recoil = player.Aim * (4 * kick * kick);
+        var recoil = player.Aim * (4 * kick * kick) - Vector2.UnitX * lean;
         stage.Sprite(frame, pos - Vector2.UnitY * lift - recoil, Size.SpriteScale, player.Aim.X < 0, rim: tint, flash: flash);
         if (player.Chill > 0)
         {
@@ -407,8 +422,10 @@ internal sealed partial class MatchView : IDisposable
         float nearest = Math.Min(Vector2.Distance(label, World(game.One.Position)),
             Vector2.Distance(label, World(game.Two.Position)));
         float opacity = Math.Clamp((nearest - 80) / 30, 0, 1);
-        Strip(label.X - 61, label.Y - 13, 116, 26, 6, Fade(Ink, opacity));
-        Text(pickup.Name, label.X, label.Y, 21, Fade(tint, opacity));
+        string name = GameMenu.PickupLabel(pickup.Id, pickup.Name);
+        float width = Math.Max(116, MeasureTextEx(small, name, 21, 0.8f).X + 16);
+        Strip(label.X - width / 2 - 3, label.Y - 13, width, 26, 6, Fade(Ink, opacity));
+        Text(name, label.X, label.Y, 21, Fade(tint, opacity));
     }
 
     private void Effects()
@@ -433,31 +450,26 @@ internal sealed partial class MatchView : IDisposable
                         DrawLineEx(start, start + new Vector2(i * 8, -16), 5, Fade(Bonus, 1 - t));
                     }
                 }
-                else if (kind is ImpactKind.Block or ImpactKind.Wrap)
+                else if (kind == ImpactKind.Block)
+                {
+                    if (t < 0.5f)
+                        DrawRing(pos, 9 + t * 38, 14 + t * 38, 0, 360, 24, Fade(color, 1 - t * 2));
+                }
+                else if (kind == ImpactKind.Wrap)
                     DrawRing(pos, 14 + t * 47, 21 + t * 47, 0, 360, 40, Fade(color, 1 - t));
                 else
                     Burst(pos, color, born, kind, t);
             }
-            if (kind == ImpactKind.Return) ReturnStamp(at, player, stroke.Heading, t);
         }
-    }
-
-    private void ReturnStamp(Vector2 at, Player owner, Vector2 heading, float t)
-    {
-        float x = Math.Clamp(at.X, 110, Size.Width - 110);
-        float y = at.Y + (at.Y < 240 ? 152 : -152) + 10 * MathF.Sin(t * MathF.Tau) * (1 - t);
-        Strip(x - 107, y - 24, 204, 49, 10, Ink);
-        SeatStamp(owner, x - 68, y);
-        Strip(x - 38, y - 19, 132, 38, 8, Gold);
-        Text("RETURN", x + (heading.X < 0 ? 49 : 14), y - 1, 32, Ink, true);
-        var arrow = new Vector2(x + (heading.X < 0 ? -14 : 78), y);
-        var wing = new Vector2(-heading.Y, heading.X) * 11;
-        DrawLineEx(arrow - heading * 13, arrow + heading * 3, 7, Ink);
-        DrawTriangle(arrow + heading * 15, arrow - wing, arrow + wing, Ink);
     }
 
     private static void Burst(Vector2 pos, Color tint, float born, ImpactKind kind, float t)
     {
+        if (kind == ImpactKind.Return)
+        {
+            t *= 2.7f;
+            if (t >= 1) return;
+        }
         int count = kind is ImpactKind.Hit or ImpactKind.Return ? 6 : 4;
         for (int i = 0; i < count; i++)
         {

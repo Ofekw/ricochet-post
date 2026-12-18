@@ -42,6 +42,19 @@ internal sealed partial class MatchView
         }
     }
 
+    private static void ReturnArrow(Vector2 center, Vector2 heading)
+    {
+        Strip(center.X - 16, center.Y - 16, 28, 32, 5, Gold);
+        var side = new Vector2(-heading.Y, heading.X);
+        var bend = center - heading * 4 - side * 2;
+        float angle = MathF.Atan2(heading.Y, heading.X) * 180 / MathF.PI;
+        DrawRing(bend, 4, 10, angle + 90, angle + 270, 12, Ink);
+        DrawLineEx(bend - side * 7, bend - side * 7 + heading * 11, 6, Ink);
+        var neck = center + side * 5;
+        DrawLineEx(bend + side * 7, neck + heading, 6, Ink);
+        DrawTriangle(neck + heading * 13, neck - side * 8, neck + side * 8, Ink);
+    }
+
     private void PlayerTags()
     {
         var a = TagAnchor(game.One, game.Two);
@@ -84,24 +97,33 @@ internal sealed partial class MatchView
         var pos = World(player.Position);
         var tint = GetColor(player.Seat.Tint);
         float x = at.X, y = at.Y;
-        var tip = pos + new Vector2(0, y > pos.Y ? 35 : -49);
+        var tip = pos + new Vector2(Shoulder(player), y > pos.Y ? 35 : -49);
         DrawLineEx(at, tip, 9, Ink);
         DrawLineEx(at, tip, 5, tint);
         Strip(x - 48, y - 21, 88, 47, 8, Ink);
         SeatStamp(player, x - 13, y - 1);
         bool ready = player.DashCooldown == 0;
-        if (ready) Express(new(x + 27, y), Gold);
         float charge = 1 - player.DashCooldown / player.DashRules.Cooldown;
         Strip(x - 44, y + 18, 80, 6, 1, Fade(Paper, 0.2f));
         Strip(x - 44, y + 18, 80 * charge, 6, 1, ready ? Gold : tint);
+        var heading = Vector2.Zero;
         float hurt = 0;
         for (int i = sparks.Count - 1; i >= 0; i--)
         {
             var spark = sparks[i];
-            if (spark.Player != player || spark.Kind != ImpactKind.Hit) continue;
+            if (spark.Player != player) continue;
+            if (spark.Kind == ImpactKind.Return)
+            {
+                if (clock - spark.Born < 0.15f) heading = spark.Stroke.Heading;
+                break;
+            }
+            if (spark.Kind != ImpactKind.Hit) continue;
             hurt = 1 - (clock - spark.Born) / Size.Trail;
             break;
         }
+        // Arc can send a shot back without spending the ready dash underneath.
+        if (heading != Vector2.Zero) ReturnArrow(new(x + 27, y - 1), heading);
+        else if (ready) Express(new(x + 27, y), Gold);
 
         float side = player == game.One ? -72 : 72;
         if (Math.Abs(y - other.Y) < 64) side = MathF.CopySign(72, x - other.X);

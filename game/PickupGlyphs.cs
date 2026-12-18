@@ -106,8 +106,10 @@ internal sealed partial class MatchView
                 Chevron(P(7.5f, 0), Vector2.UnitX, 6.5f * u, tint);
                 break;
             case "Rush":
-                DrawTriangle(P(-7, 1), P(3, 1), P(4, -10), tint);
-                DrawTriangle(P(7, -1), P(-3, -1), P(-4, 10), tint);
+                Stroke(-9, 3, -3, 0, 4);
+                Stroke(-7, 2, -5, 8, 3.5f);
+                DrawTriangle(P(-7, 2), P(-4, 4), P(-3, 0), tint);
+                for (int i = 0; i < 3; i++) Dot(3.5f * i, -1.5f - 1.75f * i, 1.4f);
                 break;
             case "Patch":
                 Stroke(-9, 0, 9, 0, 6);
