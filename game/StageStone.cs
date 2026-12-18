@@ -19,8 +19,20 @@ internal sealed partial class StageView
                 if (t.Solid)
                     ImageDrawTriangle(ref stencil, World(t.A.Position), World(t.B.Position), World(t.C.Position), Color.White);
 
-            bool Solid(int x, int y) => x >= 0 && x < w && y < h && GetImageColor(stencil, x, y).A != 0;
+            bool Solid(int x, int y) => x >= 0 && x < w && y >= 0 && y < h && GetImageColor(stencil, x, y).A != 0;
             int cell = TerrainGrid.Cell;
+            // A sliver of daylight under a permanent landing is not a second route.
+            bool UnderSteel(int x, int y)
+            {
+                foreach (var ledge in Landing.All)
+                {
+                    int below = y - ledge.Y;
+                    if (below >= 0 && below < cell + 2 * Motion.Arena.Radius && x >= ledge.X && x < ledge.X + ledge.Width)
+                        return true;
+                }
+                return false;
+            }
+
             // Sample far enough apart that one raster step cannot turn a wall into stairs.
             const int run = 10;
             float normal = Motion.Arena.GroundSlope;
@@ -36,8 +48,10 @@ internal sealed partial class StageView
                         depth = 0;
                         continue;
                     }
-                    if (depth == 0) slope = Solid(x - run, y + rise) && Solid(x + run, y + rise);
-                    if (y % cell < Lip && Solid(x, y + Lip))
+                    if (depth == 0)
+                        slope = !Solid(x, y - Lip) && !UnderSteel(x, y)
+                            && Solid(x - run, y + rise) && Solid(x + run, y + rise);
+                    if (y % cell < Lip && Solid(x, y + Lip) && !UnderSteel(x, y - y % cell))
                         ImageDrawPixel(ref paint, x, h + TrimHeight + y / cell * Lip + y % cell, PaperEdge);
                     Color shade;
                     if (slope && depth < Lip) shade = PaperEdge;
@@ -48,6 +62,17 @@ internal sealed partial class StageView
                     else shade = Stone(x, y);
                     ImageDrawPixel(ref paint, x, y, shade);
                     depth++;
+                }
+            }
+            // Steel is permanent. Its slots in the cut strip can instead mute the
+            // flange directly under rock, until that covering cell is dug away.
+            foreach (var ledge in Landing.All)
+            {
+                int y = h + TrimHeight + ledge.Y / cell * Lip;
+                for (int x = ledge.X; x < ledge.X + ledge.Width; x++)
+                {
+                    var edge = Solid(x, (ledge.Y + h - 1) % h) ? new Color(50, 73, 112) : PaperEdge;
+                    ImageDrawRectangle(ref paint, x, y, 1, Lip, edge);
                 }
             }
             ImageAlphaPremultiply(ref paint);
@@ -66,10 +91,14 @@ internal sealed partial class StageView
     {
         int row = y / 24;
         int block = x / 3 + row * 11;
-        int cut = block % 19;
-        int lift = (block / 19 * 11 + row * 17) % 23;
-        if (y % 24 > 20 || cut == 0) return new Color(19, 17, 38, 227);
-        if (y % 24 < 3 || cut == 1) return new Color(75 + lift, 48 + lift, 68 + lift, 200);
-        return new Color(38 + lift, 26 + lift, 50 + lift, 220);
+        int u = block % 19, v = y % 24 / 3;
+        int mark = (block / 19 * 11 + row * 17) % 23;
+        if (v == 7 || u == 0 || (v == 0 && (u == 1 || u == 18))) return new Color(19, 17, 38, 232);
+        if (v == 6 || u == 18) return new Color(29, 23, 47, 224);
+        if (u == 1 || v == 0)
+            return new Color(70 + mark, 47 + mark, 72 + mark, 210);
+        if (v == 1 && u > 2 && u < mark / 2 + 4) return new Color(62, 47, 70, 208);
+        int lift = mark + (u + 2 * v < 14 ? 6 : 0);
+        return new Color(37 + lift, 26 + lift, 51 + lift, 221);
     }
 }

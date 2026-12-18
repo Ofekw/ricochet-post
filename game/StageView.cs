@@ -20,11 +20,11 @@ internal sealed partial class StageView : IDisposable
     public static Vector2 MouseWorld(Vector2 mouse, Rectangle area) =>
         (mouse - new Vector2(area.X, area.Y)) * (ScreenSize.Width / area.Width) + Arena.Origin;
 
-    public static RenderTexture2D NewTarget() => NewTarget(ScreenSize.Height);
+    public static RenderTexture2D NewTarget() => NewTarget(ScreenSize.Width, ScreenSize.Height);
 
-    private static RenderTexture2D NewTarget(int height)
+    private static RenderTexture2D NewTarget(int width, int height)
     {
-        var target = LoadRenderTexture(ScreenSize.Width, height);
+        var target = LoadRenderTexture(width, height);
         if (!IsRenderTextureValid(target)) throw new InvalidOperationException("Could not create the shared game surface.");
         return target;
     }
@@ -36,7 +36,7 @@ internal sealed partial class StageView : IDisposable
     public StageView(Arena arena)
     {
         this.arena = arena;
-        map = NewTarget(ScreenSize.Height + TrimHeight + Lip * TerrainGrid.Rows);
+        map = NewTarget(Math.Max(ScreenSize.Width, 4 * SkyWidth), SkyTop + SkyHeight);
         var textures = new Dictionary<string, Texture2D>();
         Texture2D Load(string file)
         {
@@ -97,6 +97,7 @@ internal sealed partial class StageView : IDisposable
         DrawTexture(relief, 0, 0, Color.White);
         EndBlendMode();
         PaintTrim();
+        PaintDistricts();
         EndTextureMode();
         UnloadTexture(relief);
         foreach (var texture in textures.Values) UnloadTexture(texture);
@@ -114,7 +115,7 @@ internal sealed partial class StageView : IDisposable
     public void DrawMap(float clock, bool selecting)
     {
         int cell = TerrainGrid.Cell;
-        DrawRectangleGradientV(0, 0, ScreenSize.Width, ScreenSize.Height, arena.SkyTop, arena.SkyBottom);
+        DrawDistrict(clock);
         if (selecting)
         {
             DrawTextureRec(map.Texture, Source(0, 0, ScreenSize.Width, ScreenSize.Height), Vector2.Zero, Color.White);
@@ -129,23 +130,23 @@ internal sealed partial class StageView : IDisposable
             {
                 int first = column;
                 var tile = arena.Ground[column++, row];
-                bool canCut = tile is Tile.Map or Tile.Brick;
-                bool exposed = canCut && arena.Ground[first, above] == Tile.Open;
+                bool checkCover = tile is Tile.Map or Tile.Brick or Tile.Steel;
+                bool exposed = checkCover && arena.Ground[first, above] == Tile.Open;
                 while (column < TerrainGrid.Columns && arena.Ground[column, row] == tile &&
-                    (!canCut || (arena.Ground[column, above] == Tile.Open) == exposed)) column++;
+                    (!checkCover || (arena.Ground[column, above] == Tile.Open) == exposed)) column++;
                 int x = first * cell, width = (column - first) * cell;
                 if (tile == Tile.Map)
                 {
                     DrawTextureRec(map.Texture, Source(x, y, width, cell), new(x, y), Color.White);
-                    if (exposed)
-                    {
-                        int cut = ScreenSize.Height + TrimHeight + row * Lip;
-                        DrawTextureRec(map.Texture, Source(x, cut, width, Lip), new(x, y), Color.White);
-                    }
                 }
                 else if (tile != Tile.Open)
                 {
                     DrawCourse(tile, x, row, width, exposed);
+                }
+                if ((tile == Tile.Map && exposed) || (tile == Tile.Steel && !exposed))
+                {
+                    int cut = ScreenSize.Height + TrimHeight + row * Lip;
+                    DrawTextureRec(map.Texture, Source(x, cut, width, Lip), new(x, y), Color.White);
                 }
             }
         }
