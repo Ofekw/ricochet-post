@@ -77,6 +77,50 @@ public class MenuTests
     }
 
     [Fact]
+    public void ScrollingSettingsKeepsThePointedGroupStableAcrossBackAndLeavesSoundInReach()
+    {
+        var menu = new GameMenu(arena);
+        Choose(menu, Choice.Settings.Name);
+        var last = Category.All[^1];
+        Focus(menu, last.Name);
+        MenuInput.Point(menu, new(219, 181), click: false);
+        string top = menu.Selected.Name;
+        Assert.NotEqual(Category.All[0].Name, top);
+        MenuInput.Point(menu, new(219, 181), click: true);
+        Assert.Equal(MenuPage.Rules, menu.Page);
+        Assert.Equal(top, menu.Section.Name);
+        menu.Navigate(MenuKey.Back);
+        MenuInput.Point(menu, new(219, 477), click: false);
+        Assert.Equal(last.Name, menu.Selected.Name);
+        MenuInput.Point(menu, new(545, 577), click: true);
+        Assert.True(menu.Muted);
+        MenuInput.Point(menu, new(740, 577), click: true);
+        Assert.False(menu.Muted);
+    }
+
+    [Fact]
+    public void PointerCanScrollToTheLastRuleAndEditOnlyThatRow()
+    {
+        var menu = new GameMenu(arena);
+        Choose(menu, Choice.Settings.Name);
+        Choose(menu, Category.Bouncer.Name);
+        var last = menu.Items[^1].Dial!.Value;
+        Assert.True(MenuInput.Point(menu, new(810, 727), click: true));
+        for (int i = 0; i < menu.Items.Count && menu.Selected.Dial != last; i++)
+            MenuInput.Point(menu, new(810, 727), click: true);
+        Assert.Equal(last, menu.Selected.Dial);
+        Assert.False(MenuInput.Point(menu, new(810, 727), click: true));
+        MenuInput.Point(menu, new(last.Initial == last.Max ? 490 : 740, 727), click: true);
+        Assert.NotEqual(last.Initial, menu.Settings[last]);
+        Assert.Equal(1, menu.Settings.Changed);
+        MenuInput.Point(menu, new(245, 727), click: true);
+        Assert.Equal(0, menu.Settings.Changed);
+        menu.Navigate(MenuKey.Down);
+        Assert.Equal(menu.Items[0], menu.Selected);
+        Assert.False(MenuInput.Point(menu, new(810, 181), click: true));
+    }
+
+    [Fact]
     public void HoldingAnArrowSetsSoundAndFullscreenOnceInsteadOfFlippingThem()
     {
         var menu = new GameMenu(arena);

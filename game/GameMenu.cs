@@ -22,7 +22,7 @@ public sealed class MenuItem(string name, string hint, Action press, Func<string
 public sealed class GameMenu
 {
     private readonly Arena arena;
-    private readonly Stack<(MenuPage Page, int Cursor)> history = [];
+    private readonly Stack<(MenuPage Page, int Cursor, int FirstVisible)> history = [];
     private readonly List<MenuItem> items = [];
     private int digits;
     private int seedIndex;
@@ -32,6 +32,7 @@ public sealed class GameMenu
     public MenuPage Page { get; private set; }
     public IReadOnlyList<MenuItem> Items => items;
     public int Cursor { get; private set; }
+    internal int FirstVisible { get; private set; }
     public MenuItem Selected => items[Cursor];
     public CpuRow Difficulty { get; private set; } = Cpu.Easy;
     public FighterRow Rival { get; private set; } = Seat.Two.First;
@@ -85,12 +86,16 @@ public sealed class GameMenu
 
     private void Move(int step) => Focus((Cursor + step + items.Count) % items.Count);
 
-    public void Focus(int index)
+    public void Focus(int index, bool click = false)
     {
         if ((uint)index >= items.Count) throw new ArgumentOutOfRangeException(nameof(index));
         if (Cursor == index) return;
         digits = 0;
         Cursor = index;
+        var (count, slots) = MenuLayout.ScrollList(this);
+        // Keep visible rows under the pointer. Only crossing an edge moves the list.
+        if (index < count) FirstVisible = Math.Clamp(FirstVisible, index - slots + 1, index);
+        if (click) Click?.Invoke();
     }
 
     public void TypeDigit(int digit)
@@ -170,20 +175,21 @@ public sealed class GameMenu
 
     private void Open(MenuPage page, int index = 0)
     {
-        history.Push((Page, Cursor));
+        history.Push((Page, Cursor, FirstVisible));
         Show(page, index);
     }
 
     private void Back()
     {
         var previous = history.Pop();
-        Show(previous.Page, previous.Cursor);
+        Show(previous.Page, previous.Cursor, previous.FirstVisible);
     }
 
-    private void Show(MenuPage page, int index = 0)
+    private void Show(MenuPage page, int index = 0, int firstVisible = 0)
     {
         Page = page;
         Cursor = index;
+        FirstVisible = firstVisible;
         items.Clear();
         void Add(ChoiceRow row, Action press, Func<string>? value = null, Action<int>? adjust = null) =>
             items.Add(new(row.Name, row.Hint, press, value, adjust, choice: row));

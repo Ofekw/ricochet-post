@@ -96,6 +96,13 @@ public sealed class MenuInput
         if (menu.Items.Count == 0) return false;
         if (click)
         {
+            for (int d = -1; d <= 1; d += 2)
+            {
+                var (bounds, target) = MenuLayout.ScrollButton(menu, d > 0);
+                if (!Inside(bounds)) continue;
+                menu.Focus(target, click: true);
+                return true;
+            }
             foreach (var key in prompts)
             {
                 if (!Inside(MenuLayout.Prompt(menu, key))) continue;

@@ -133,7 +133,23 @@ internal sealed partial class MatchView
                 DrawLineEx(P(i * 9 + 5, -23), P(i * 9 - 5, 23), 6, tint);
             }
         }
-        else if (choice == Choice.Original)
+        else if (choice == Choice.Audio)
+        {
+            DrawRectangleV(P(-25, -9), new(17, 18), tint);
+            DrawTriangle(P(0, -23), P(-24, 0), P(0, 23), tint);
+            DrawRing(at, 8, 14, -54, 54, 12, tint);
+            DrawRing(at, 20, 26, -54, 54, 15, tint);
+        }
+        else if (choice == Choice.Window)
+        {
+            for (int i = -1; i <= 1; i += 2)
+            for (int j = -1; j <= 1; j += 2)
+            {
+                DrawLineEx(P(i * 7, j * 18), P(i * 26, j * 18), 7, tint);
+                DrawLineEx(P(i * 22, j * 3), P(i * 22, j * 18), 7, tint);
+            }
+        }
+        else if (choice == Choice.Original || choice == Choice.Reset)
         {
             DrawRing(at, 15, 22, -165, 144, 36, tint);
             DrawTriangle(P(-27, -20), P(-25, 1), P(-6, -8), tint);

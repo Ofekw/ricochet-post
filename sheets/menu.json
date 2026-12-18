@@ -13,7 +13,7 @@
     "Done": { "Name": "Done", "Hint": "Keep this map and go back." },
     "Audio": { "Name": "Sound", "Hint": "Toggle game sounds. M works during a match too." },
     "Window": { "Name": "Fullscreen", "Hint": "Switch between windowed and borderless fullscreen. Shortcut: F11." },
-    "Reset": { "Name": "Reset all rules", "Hint": "Restore every match, weapon, pickup and movement setting to its starting value." },
+    "Reset": { "Name": "Reset all rules", "Hint": "Restore the defaults for both fighters. Keep the map, sound and display." },
     "Cancel": { "Name": "Cancel", "Hint": "Go back without changing anything." },
     "Resume": { "Name": "Resume", "Hint": "Continue this match with its current rules." },
     "Restart": { "Name": "Restart match", "Hint": "Start at zero with the same fighters and your latest settings." },

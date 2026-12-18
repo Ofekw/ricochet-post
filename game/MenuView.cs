@@ -31,7 +31,7 @@ internal sealed partial class MatchView
         Text(text, center ? x : x + (right ? -w : w) / 2, y, height, color, headline);
     }
 
-    private void Paragraph(string text, float x, float y, float width, int height, Color color)
+    private void Paragraph(string text, float x, float y, float width, int height, Color color, int maxHeight = 0)
     {
         var lines = new List<string>();
         string line = "";
@@ -46,8 +46,9 @@ internal sealed partial class MatchView
             else line = candidate;
         }
         lines.Add(line);
+        if (maxHeight > 0) height = Math.Min(height, maxHeight / lines.Count - 5);
         for (int i = 0; i < lines.Count; i++)
-            Text(lines[i], x, y + (i - (lines.Count - 1) / 2f) * (height + 5), height, color);
+            Line(lines[i], x, y + (i - (lines.Count - 1) / 2f) * (height + 5), height, width, color, center: true);
     }
 
     private void DrawPreview()
@@ -96,6 +97,7 @@ internal sealed partial class MatchView
         DrawRectangle(0, 0, Size.Width, Size.Height, Fade(Ink, 0.89f));
         if (menu.Page is MenuPage.Home or MenuPage.Cpu or MenuPage.Map) Setup();
         else if (menu.Page == MenuPage.Help) Help();
+        else if (menu.Page is MenuPage.Settings or MenuPage.Rules) Rulebook();
         else OtherMenus();
         Prompts(pad);
         if (!audio.Available || menu.Muted)
@@ -106,8 +108,6 @@ internal sealed partial class MatchView
     {
         var (section, title) = menu.Page switch
         {
-            MenuPage.Settings => ("SETTINGS   /   BOTH FIGHTERS", "House rules"),
-            MenuPage.Rules => ("SETTINGS   /   HOUSE RULES", menu.Section.Name),
             MenuPage.Pause => (menu.MapName, "Paused"),
             MenuPage.Finish when game.Winner is { } winner => (menu.MapName, $"{Label(winner)} wins"),
             MenuPage.Reset => ("SETTINGS   /   HOUSE RULES", "Reset rules?"),
@@ -122,12 +122,6 @@ internal sealed partial class MatchView
         for (int i = 0; i < menu.Items.Count; i++) DrawOption(i);
         switch (menu.Page)
         {
-            case MenuPage.Settings:
-                SettingsPreview();
-                break;
-            case MenuPage.Rules:
-                RulePreview();
-                break;
             case MenuPage.Pause:
             case MenuPage.Finish:
                 MatchSummary();
@@ -243,7 +237,8 @@ internal sealed partial class MatchView
 
     private void Adjuster(MenuItem row, Rectangle box, Color tint)
     {
-        float x = box.X + box.Width - ValueWidth / 2, y = box.Y + box.Height / 2;
+        int span = ValueWidth(menu);
+        float x = box.X + box.Width - span / 2, y = box.Y + box.Height / 2;
         Chevron(new(Arrow(menu, box, false).X + 30, y), -Vector2.UnitX, 11, tint);
         Chevron(new(Arrow(menu, box, true).X + 30, y), Vector2.UnitX, 11, tint);
         if (row.Choice == Choice.Solo)
@@ -251,7 +246,7 @@ internal sealed partial class MatchView
             Text("VS CPU", x, y - 19, 25, tint);
             y += 15;
         }
-        Line(row.Value.ToUpperInvariant(), x, y, row.Dial == null ? 41 : 34, 148, tint, true, center: true);
+        Line(row.Value.ToUpperInvariant(), x, y, row.Dial == null ? 41 : 38, span - 106, tint, true, center: true);
     }
 
     private void Prompts(bool pad)
@@ -260,6 +255,8 @@ internal sealed partial class MatchView
         {
             MenuPage.Home when menu.Selected.Choice == Choice.Solo => "Next",
             MenuPage.Help => "Next tip",
+            MenuPage.Settings when menu.Selected.Adjustable => "Toggle",
+            MenuPage.Settings when menu.Selected.Group != null => "Open",
             MenuPage.Rules => "Reset one",
             MenuPage.Map when menu.Selected.Choice == Choice.Seed => "Keep map",
             MenuPage.Cpu => menu.Selected.Adjustable ? "Switch" : "Confirm",
@@ -304,7 +301,7 @@ internal sealed partial class MatchView
             Keycap(x, y, 46, pad ? Button(Navigation.Couch.PadShuffle) : Key(Navigation.Couch.Shuffle), pad);
             Line("New map", x + 40, y, 34, 158, Paper);
         }
-        else if (menu.Page is MenuPage.Settings or MenuPage.Rules && game.Paused)
+        else if (game.Paused && (menu.Page == MenuPage.Rules || menu.Page == MenuPage.Settings && !menu.Selected.Adjustable))
             Line("On restart", 1025, y, 32, 289, Gold);
         float backX = Prompt(menu, MenuKey.Back).X + 44;
         Keycap(backX, y, 78, pad ? Button(Buttons.Back) : Key(Keys.Pause), pad);
@@ -315,6 +312,7 @@ internal sealed partial class MatchView
     {
         var row = menu.Items[index];
         var bounds = MenuLayout.Row(menu, index);
+        if (bounds.Width == 0) return;
         float x = bounds.X, y = bounds.Y, h = bounds.Height, w = bounds.Width;
         float cy = y + h / 2, right = x + w;
         bool focus = index == menu.Cursor;
@@ -333,14 +331,14 @@ internal sealed partial class MatchView
         }
         if (edited) DrawCircleV(new(x + 13, cy), 5, focus ? Ink : Gold);
         var value = row.Value;
-        float labelWidth = value.Length > 0 ? w - ValueWidth - 36 : w - 54;
+        float labelWidth = value.Length > 0 ? w - ValueWidth(menu) - 36 : w - 54;
         Line(row.Name.ToUpperInvariant(), x + 30, cy, (int)Math.Min(46, h * 0.74f), labelWidth, focus ? Ink : Paper, true);
         var tint = focus ? Ink : edited ? Gold : Cyan;
         if (row.Adjustable)
         {
             Adjuster(row, bounds, tint);
         }
-        else if (value.Length > 0) Line(value, right - 28, cy, 28, ValueWidth, tint, right: true);
+        else if (value.Length > 0) Line(value, right - 28, cy, 28, ValueWidth(menu), tint, right: true);
     }
 
     private void RivalPreview()
@@ -362,47 +360,6 @@ internal sealed partial class MatchView
             DrawRing(at, radius, radius + 4, angle, angle + 94, 56, Fade(color, 0.48f));
             DrawRing(at, radius - 2, radius + 6, angle + 94, angle + 98, 8, color);
         }
-    }
-
-    private void SettingsPreview()
-    {
-        if (menu.Selected.Group is not { } group)
-        {
-            Text(menu.Selected.Name.ToUpperInvariant(), 1158, 365, 72, Paper, true);
-            Text(menu.Selected.Adjustable ? menu.Selected.Value : $"{menu.Settings.Changed} changed",
-                1158, 471, 60, Gold, true);
-            return;
-        }
-        Line(group.Name.ToUpperInvariant(), 854, 155, 65, 630, Cyan, true);
-        int i = 0;
-        foreach (var dial in Dial.All.Where(d => d.Group == group))
-        {
-            float y = 244 + 54 * i++;
-            float value = menu.Settings[dial];
-            Line(dial.Label, 858, y, 28, 339, Steel);
-            Line(GameSettings.Format(dial, value), 1500, y, 29, 290, value == dial.Initial ? Paper : Gold, right: true);
-        }
-    }
-
-    private void RulePreview()
-    {
-        if (menu.Selected.Dial is not { } dial) throw new InvalidOperationException("Missing rule for menu row.");
-        float value = menu.Settings[dial];
-        Text(menu.Selected.Name.ToUpperInvariant(), 1158, 238, 52, Paper, true);
-        Text(menu.Selected.Value, 1158, 362, 112, value == dial.Initial ? Cyan : Gold, true);
-        const int left = 878, width = 560, y = 493;
-        float Mark(float v) => left + (v - dial.Min) / (dial.Max - dial.Min) * width;
-        DrawRectangle(left, y - 3, width, 6, Steel);
-        int steps = (int)Math.Round((dial.Max - dial.Min) / dial.Step);
-        for (int i = 0; i <= steps; i++)
-            DrawRectangle(left + i * width / steps - 2, y - 10, 4, 20, Steel);
-        float start = Mark(dial.Initial);
-        DrawTriangle(new(start - 10, y - 31), new(start, y - 17), new(start + 10, y - 31), Cyan);
-        DrawCircleV(new(Mark(value), y), 16, Ink);
-        DrawCircleV(new(Mark(value), y), 12, Gold);
-        Line(GameSettings.Format(dial, dial.Min), left, y + 45, 25, 230, Steel);
-        Line(GameSettings.Format(dial, dial.Max), left + width, y + 45, 25, 230, Steel, right: true);
-        Text($"DEFAULT   {GameSettings.Format(dial, dial.Initial)}", 1158, 647, 29, Cyan);
     }
 
     private void MatchSummary()

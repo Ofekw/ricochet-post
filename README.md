@@ -18,7 +18,7 @@ Open **How to play** from home or while paused to see both keyboard layouts and 
 
 **Settings** lets you change the points to win, starting lives, health, respawns, movement and dash timing. **Loadout** switches between Mixed and unlimited use of any one weapon. A single-weapon match hides both weapon packs. Tune Blaster and Bouncer damage, speed and dig radius, or set a pickup's respawn to **Off** to remove it.
 
-Use left and right to adjust a rule. Select it to reset just that value, or choose **Reset all rules**. Changes last until you quit. Editing rules while paused leaves the current match alone until you restart or start another one. **Sound** and **Fullscreen** change immediately: left turns them off, right turns them on.
+Move up or down past the visible rows or click a scroll arrow to see more rules. Back returns to the same category and scroll position. Use left and right to adjust a rule. Select it to reset just that value, or choose **Reset all rules**. Changes last until you quit. Editing rules while paused leaves the current match alone until you restart or start another one. **Sound** and **Fullscreen** stay below the categories and change immediately: left turns them off, right turns them on.
 
 ## In the arena
 
