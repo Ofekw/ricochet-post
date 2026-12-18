@@ -8,7 +8,7 @@ namespace RicochetPost;
 internal sealed record ReplayStep(int Ticks = 1, Controls P1 = default, Controls P2 = default,
     MenuKey? Key = null, int? Digit = null);
 
-internal sealed record PlaytestReplay(ReplayStep[] Steps, int Skip = 0, int Every = 4)
+internal sealed record PlaytestReplay(ReplayStep[] Steps, int Skip = 0, int Every = 4, int Pads = 0)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Strict)
     {
@@ -21,6 +21,8 @@ internal sealed record PlaytestReplay(ReplayStep[] Steps, int Skip = 0, int Ever
     {
         var replay = JsonSerializer.Deserialize<PlaytestReplay>(File.ReadAllText(file), Json)
             ?? throw new InvalidDataException("Empty replay.");
+        if (replay.Pads is < 0 or > 2)
+            throw new InvalidDataException("Use 0, 1 or 2 simulated pads.");
         static bool OnStick(Controls pad) => Math.Abs(pad.Move) <= 1 && Math.Abs(pad.Aim.X) <= 1 && Math.Abs(pad.Aim.Y) <= 1;
         long length = 0;
         foreach (var step in replay.Steps)
@@ -43,7 +45,6 @@ internal sealed record PlaytestReplay(ReplayStep[] Steps, int Skip = 0, int Ever
             throw new IOException("Use a new or empty replay directory to avoid mixing runs.");
 
         int tick = 0;
-        var couch = new Couch(-1, -1);
         var game = menu.Match;
         var frames = new List<object>();
         var impacts = new List<object>();
@@ -66,6 +67,14 @@ internal sealed record PlaytestReplay(ReplayStep[] Steps, int Skip = 0, int Ever
             }
             else menu.Tick(step.P1, step.P2);
 
+            // Simulate the seat prompts without probing hardware or reading device input.
+            var couch = Pads switch
+            {
+                0 => new Couch(-1, -1),
+                _ when game.Opponent != null => new Couch(0, -1),
+                1 => new Couch(-1, 0),
+                _ => new Couch(0, 1)
+            };
             // Keep the renderer's clock, trails and effects identical at every sampling rate.
             view.Draw(Duel.Step, couch, audio);
             if (tick < Skip || (tick - Skip) % Every != 0) continue;

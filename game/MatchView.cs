@@ -259,14 +259,15 @@ internal sealed partial class MatchView : IDisposable
         Strip(tag - 79, 171, 143, 64, 15, tint);
         Courier(new(tag - 36, 203), tint, 0.91f, cpu);
         Line(Label(player), tag + 25, 203, 53, 72, Ink, true, center: true);
-        if (choosing)
+        if (choosing && pad) PadDirections(x, tint);
+        else if (choosing)
         {
             for (int d = -1; d <= 1; d += 2)
             {
                 int at = x + d * 248;
                 var key = d < 0 ? seat.Left : seat.Right;
-                bool arrow = pad || key is KeyboardKey.Left or KeyboardKey.Right;
-                Keycap(at, 340, 58, arrow ? "" : Key(key), pad, tint);
+                bool arrow = key is KeyboardKey.Left or KeyboardKey.Right;
+                Keycap(at, 340, 58, arrow ? "" : Key(key), tint: tint);
                 if (arrow) Chevron(new(at + d * 5, 340), d * Vector2.UnitX, 12, Ink);
                 else Chevron(new(at + d * 62, 340), d * Vector2.UnitX, 16, tint);
             }
@@ -280,12 +281,21 @@ internal sealed partial class MatchView : IDisposable
             ChoiceIcon(Choice.Done, new(x + 144, 706), tint);
             return;
         }
+        if (choosing) Ribbon(new(x - 290, 649, 580, 106), true);
+        if (pad)
+        {
+            Strip(x - 268, 666, 77, 72, 12, Ink);
+            Strip(x - 262, 672, 67, 60, 10, tint);
+            Line(Label(player), x - 224, 702, 46, 59, Ink, true, center: true);
+            Line($"PAD {controller + 1}", x - 166, 702, 43, 84, choosing ? Ink : Paper, true);
+        }
+        else if (choosing)
+        {
+            Courier(new(x - 226, 702), tint, 1.04f);
+            Line(Label(player), x - 185, 703, 43, 90, Ink, true);
+        }
         if (choosing)
         {
-            Ribbon(new(x - 290, 649, 580, 106), true);
-            if (pad) ChoiceIcon(Choice.Controls, new(x - 226, 702), Ink);
-            else Courier(new(x - 226, 702), tint, 1.04f);
-            Line(pad ? $"PAD {controller + 1}" : Label(player), x - 185, 703, 43, 90, Ink, true);
             string ready = pad ? Button(Buttons.Jump) : Key(seat.Fire);
             Keycap(x - 35, 702, ready.Length > 1 ? 108 : 49, ready, pad, Ink, 1.35f);
             Line("READY", x + 55, 702, 69, 159, Ink, true);
@@ -293,10 +303,10 @@ internal sealed partial class MatchView : IDisposable
         }
         else
         {
-            ChoiceIcon(Choice.Done, new(x - 232, 702), tint);
-            Line("READY", x - 185, 702, 54, 165, tint, true);
-            Keycap(x + 25, 702, 145, pad ? Button(Buttons.Back) : Key(seat.Jump), pad);
-            Line("Change", x + 116, 702, 34, 137, Paper);
+            ChoiceIcon(Choice.Done, new(x - (pad ? 40 : 232), 702), tint);
+            Line("READY", x - (pad ? 6 : 185), 702, 54, pad ? 103 : 165, tint, true);
+            Keycap(x + (pad ? 137 : 25), 702, 145, pad ? Button(Buttons.Back) : Key(seat.Jump), pad);
+            Line("Change", x + (pad ? 178 : 116), 702, 34, 137, Paper);
         }
     }
 

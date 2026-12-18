@@ -33,6 +33,22 @@ internal sealed partial class MatchView
         if (label.Length > 0) Line(label, x, y, (int)(32 * scale), width - 9, fill.Equals(Ink) ? Paper : Ink, center: true);
     }
 
+    private void PadDirections(int x, Color tint)
+    {
+        int cross = x - 252, stick = x + 252;
+        DrawRectangle(cross - 11, 294, 22, 60, Fade(tint, 0.55f));
+        DrawRectangle(cross - 30, 313, 60, 22, tint);
+        DrawRing(new(stick, 324), 24, 30, 0, 360, 28, tint);
+        DrawCircle(stick, 324, 17, tint);
+        for (int d = -1; d <= 1; d += 2)
+        {
+            Chevron(new(cross + 57 * d, 324), d * Vector2.UnitX, 14, tint);
+            Chevron(new(stick + 57 * d, 324), d * Vector2.UnitX, 14, tint);
+        }
+        Line("D-PAD", cross, 384, 36, 125, Paper, true, center: true);
+        Line("L STICK", stick, 384, 36, 125, Paper, true, center: true);
+    }
+
     private static void MailMark(float x, float y)
     {
         Strip(x - 88, y - 26, 52, 10, 5, Pink);

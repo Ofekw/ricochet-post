@@ -88,6 +88,8 @@ Run `dotnet .\play\local\RicochetPost.dll --playtest .\play\take1 --replay .\pla
 
 Each step holds the given `p1` and `p2` inputs for `ticks` (default 1); omitted controls release. Use `move` and `aim` (e.g. `{"x":0,"y":1}` for down) with axes from -1 to 1, and `jump`, `fire`, `dash` or `back` booleans. A menu `key` (`up`, `down`, `left`, `right`, `accept`, `back`) or a map `digit` (0-9) uses the first tick of a step instead of advancing the match. Use explicit digits rather than random rolls. For solo, start with two `accept` steps, then ready P1 alone.
 
+Add `"pads": 1` or `"pads": 2` beside `steps` to show controller prompts for the simulated seats. One pad belongs to P2 in a local duel and P1 in Solo. The default (`0`) shows keyboard prompts. The commands still come only from the script.
+
 Tick 0 is the first rendered input. At 120 ticks/s, `skip` (default 0) runs the lead-in without saving images and `every` (default 4) samples at 30 fps. All ticks still render. For a closer look, use `every: 1` over a short interval. Scripts are limited to 60 seconds; full-size PNGs can take significant space.
 
 Personal prototype by Ofekw, built with [Raylib-cs](https://github.com/raylib-cs/raylib-cs) and [raylib](https://www.raylib.com/) (zlib). Not a Melty release. The intended remix terms are MIT for original code and CC BY 4.0 for future original art, not for either game's content. Replace the prototype art and confirm rights before distributing anything.
