@@ -187,19 +187,20 @@ internal sealed partial class MatchView
             var axis = length > 0 ? Vector2.Normalize(shot.Velocity) : Vector2.Zero;
             flights[shot] = new(at, at - axis * length, shot.Owner, shot.Bounces, turned, shot.Recalling);
             if (length <= 10) continue;
-            var side = new Vector2(-axis.Y, axis.X) * scale;
+            // Keep the cut between the two vanes visible on a short shard wake.
+            var side = new Vector2(-axis.Y, axis.X) * (shot.Powered && shot.Fragment ? 0.55f : scale);
             foreach (var p in Copies(at, length + 12, copies))
             {
                 var tail = p - axis * length;
                 if (shot.Powered)
                 {
-                    // Split the existing wake, not the head: even a seven-shard fan stays countable.
-                    var fold = Vector2.Lerp(tail, p, 0.45f);
-                    DrawTriangle(tail + side * 19, p, fold, Ink);
-                    DrawTriangle(tail - side * 19, fold, p, Ink);
-                    var seam = Vector2.Lerp(tail, p, 0.34f);
-                    DrawTriangle(tail + side * 14, p, seam, Bonus);
-                    DrawTriangle(tail - side * 14, seam, p, Bonus);
+                    // A stolen round keeps its fork, but both vanes change hands with the shaft.
+                    var fold = Vector2.Lerp(tail, p, 0.28f);
+                    DrawTriangle(tail + side * 19, p + side * 9, fold, Ink);
+                    DrawTriangle(tail - side * 19, fold, p - side * 9, Ink);
+                    var seam = Vector2.Lerp(tail, p, 0.42f);
+                    DrawTriangle(tail + side * 15, p + side * 5, seam, tint);
+                    DrawTriangle(tail - side * 15, seam, p - side * 5, tint);
                 }
                 DrawTriangle(tail - axis * 8, p + side * 11, p - side * 11, Ink);
                 if (shot.Returned)
@@ -307,9 +308,10 @@ internal sealed partial class MatchView
             case nameof(Weapon.Hound):
                 DrawTriangle(at + axis * 25, at - axis * 22 - side * 19, at - axis * 22 + side * 19, Ink);
                 DrawTriangle(at + axis * 18, at - axis * 18 - side * 13, at - axis * 18 + side * 13, tint);
-                DrawCircleV(at - axis * 2, 13, Ink);
-                DrawCircleV(at - axis * 2, 10, light);
-                DrawCircleV(at + axis * 2, 5, Ink);
+                float eye = shot.Powered ? 8 : 10;
+                DrawCircleV(at - axis * 2, eye + 3, Ink);
+                DrawCircleV(at - axis * 2, eye, light);
+                DrawCircleV(at + axis * 2, eye / 2, Ink);
                 break;
             case nameof(Weapon.Furnace):
                 Jet(at, axis, side, shot.Age, tint, light);

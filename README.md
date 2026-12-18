@@ -72,7 +72,7 @@ The right runway cycles through powers. Set **Right power-up** in **Runway drops
 | `0004` Veil | Break your rival's auto-aim until you fire, dash or take a hit. They can still aim manually. |
 | `0005` Surge | Fire or return a shot to power it. A bank, wrap or return adds one heart of damage once, up to three. A powered shot stays powered after the timer ends, even if your rival returns it. |
 
-Look for the split green trail. Blaster, Bouncer, Fork, Rime, Spray and Pin get one more bank without losing speed. Hound turns tighter. Furnace and Hook reach farther. Drill and Fuse cut wider holes. Fuse's damage radius stays the same. Cluster splits into seven shards instead of five.
+Look for a split trail in the current owner's color. Return a powered shot and both tips turn your color. Blaster, Bouncer, Fork, Rime, Spray and Pin get one more bank without losing speed. Hound turns tighter. Furnace and Hook reach farther. Drill and Fuse cut wider holes. Fuse's damage radius stays the same. Cluster splits into seven shards instead of five.
 
 Dig through the right deck to reach the upper-right ward. **Tide** blocks one hit and launches you upward. **Ember** blocks a hit and fires three shots where you're aiming. **Arc** sends an incoming shot back without spending a dash. A ward shares the power timer and replaces your previous power. Choose **Upper right ward** in **Shaft drops** to fix the drop.
 

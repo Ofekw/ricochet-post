@@ -144,7 +144,13 @@ internal sealed partial class MatchView
             DrawLineEx(new(hx - 5, hy), new(hx + 4, hy), 5, Ink);
             DrawLineEx(new(hx + 3, hy), new(hx - 3, hy + 15), 5, Ink);
         }
-        else if (player.Power is { } power) PowerSeal(mark, player, power);
+        else if (player.Power is { } power)
+        {
+            // Keep the star inboard when the shorter firing lane crosses the seam.
+            if (power == Pickup.Surge && Math.Abs(x - other.X) > Size.Width / 2)
+                mark.X = x + MathF.CopySign(72, other.X - x);
+            PowerSeal(mark, player, power);
+        }
     }
 
     private static void PowerSeal(Vector2 at, Player player, PickupRow power)
