@@ -32,6 +32,8 @@ Changes last until you quit. Editing rules while paused leaves the current match
 
 One controller goes to P1 in solo or P2 in a two-player duel. Two controllers work together. Hold jump to glide as Jazz, or tap it again in midair as Spaz. Hold fire to track your rival, even through a screen edge. Aim up or down to override it; P1 can also hold the left mouse button to aim and fire freely.
 
+A quick fire tap caught between game steps uses the aim from the press. A tap blocked by cooldown won't fire later. Releasing fire launches a charged Pin or splits an armed Cluster, even if you press again before the next step.
+
 Follow the gold gates to run out one side or fall through the bottom and come back at the top. Players and shots keep their momentum. Light rims mark landing surfaces. Fire down to cut through the orange striped deck or the stacked parcels on generated maps. The riveted blue steel never breaks, so there's always somewhere to land. When the bar under your tag fills and the gold chevrons appear, dash into an incoming shot to send it back.
 
 Match the tag above your fighter to the hearts in the top corner. A cracked heart beside the tag marks a hit. In a multi-life match, the portrait beside the hearts counts remaining lives. The number under the flag between the scores is the target. Shot trails follow the current owner's color. Watch for matching marks at both edges when a shot crosses. After a return, a solid gold tab flashes on your tag. Its arrow points in the shot's new direction.

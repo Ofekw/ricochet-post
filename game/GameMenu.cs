@@ -155,18 +155,20 @@ public sealed class GameMenu
         {
             remaining -= Duel.Step;
             Step(pendingOne ?? one, pendingTwo ?? two);
-            pendingOne = pendingTwo = null;
         }
     }
 
-    // Retain presses until the first step, but use live levels for glide, movement and fire.
+    // Retain presses until the first step, but use live movement, glide and held aim.
     private static Controls Sample(Controls input, Controls? pending, Controls previous)
     {
         var last = pending ?? previous;
         return input with
         {
             JumpTap = pending?.JumpTap == true || input.Jump && !last.Jump,
-            DashTapMove = pending?.DashTapMove ?? (input.Dash && !last.Dash ? input.Move : null)
+            DashTapMove = pending?.DashTapMove ?? (input.Dash && !last.Dash ? input.Move : null),
+            // Only a press from rest can be a tap. Re-pressing during a hold must not hide its release.
+            FirePressAim = pending?.FirePressAim ?? (input.Fire && !previous.Fire ? input.Aim : null),
+            FireReleased = pending?.FireReleased == true || last.Fire && !input.Fire
         };
     }
 
@@ -178,6 +180,7 @@ public sealed class GameMenu
 
     private void Step(Controls one, Controls two)
     {
+        pendingOne = pendingTwo = null;
         Match.Tick(one, two);
         if (Match.Phase == Phase.Won) Show(MenuPage.Finish);
         else if (Page == MenuPage.Fighters && Match.Phase != Phase.Select)

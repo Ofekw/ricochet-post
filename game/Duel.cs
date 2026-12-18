@@ -13,6 +13,9 @@ public readonly record struct Controls(float Move = 0, Vector2 Aim = default, bo
 {
     internal bool JumpTap { get; init; }
     internal float? DashTapMove { get; init; }
+    internal Vector2? FirePressAim { get; init; }
+    internal bool FireReleased { get; init; }
+    internal bool HoldingFire => Fire && !FireReleased;
 }
 
 public sealed class Shot
@@ -276,7 +279,8 @@ public sealed class Player(SeatRow seat)
         HitTime = Math.Max(0, HitTime - Duel.Step);
         Flash = Math.Max(0, Flash - Duel.Step);
         cooldown = Math.Max(0, cooldown - Duel.Step);
-        if (!input.Fire) burst = 0;
+        bool held = input.HoldingFire;
+        if (!held) burst = 0;
         if (Dashing)
         {
             CancelWindup();
@@ -285,19 +289,20 @@ public sealed class Player(SeatRow seat)
         }
         var weapon = CurrentWeapon;
         bool tracking = Charge < PinLock;
+        var tapAim = !held && cooldown == 0 ? input.FirePressAim : null;
         // Mouse release also drops the aim vector. Fire along the last sight line, not a new auto-aim.
-        if (Charge == 0 || input.Fire && tracking)
+        if (Charge == 0 || held && tracking)
         {
-            var direction = input.Aim;
+            var direction = tapAim ?? input.Aim;
             if (direction == Vector2.Zero && autoTarget is { } target)
                 direction = arena.ShotPath(Muzzle, target, weapon);
             if (direction.LengthSquared() > 0.0001f) Aim = Vector2.Normalize(direction);
         }
-        if (cooldown > 0 || !input.Fire && Charge == 0) return null;
+        if (cooldown > 0 || !held && tapAim == null && Charge == 0) return null;
         if (Concealed) SetPower(null);
         if (weapon == Weapon.Pin)
         {
-            if (input.Fire)
+            if (held)
             {
                 Charge += Duel.Step / 0.6f;
                 Flash = Screen.Shared.Flash * Charge;
@@ -314,7 +319,7 @@ public sealed class Player(SeatRow seat)
         Flash = Screen.Shared.Flash;
         if (weapon == Weapon.Furnace && Aim.Y > 0 && Velocity.Y > -motion.Jump)
             Velocity = Velocity with { Y = Math.Max(-motion.Jump, Velocity.Y - 290 * Aim.Y) };
-        if (weapon == Weapon.Spray)
+        if (weapon == Weapon.Spray && held)
         {
             float angle = burst switch { 0 => 0, 1 => -0.075f, _ => 0.075f };
             burst = (burst + 1) % 3;
@@ -607,7 +612,7 @@ public sealed class Duel(Arena arena)
             for (int i = shots.Count - 1; i >= 0; i--)
             {
                 var shot = shots[i];
-                if (!Advance(shot, shot.Owner == One ? first.Fire : second.Fire)) shots.RemoveAt(i);
+                if (!Advance(shot, shot.Owner == One ? first.HoldingFire : second.HoldingFire)) shots.RemoveAt(i);
             }
             // Both players' shots resolve before scoring, so a trade replays the point.
             if (One.Health == 0 || Two.Health == 0)

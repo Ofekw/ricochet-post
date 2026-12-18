@@ -1,3 +1,4 @@
+using System.Numerics;
 using RicochetPost;
 using Xunit;
 using static RicochetPost.Sheets;
@@ -183,13 +184,22 @@ public class MenuTests
         }
     }
 
-    private GameMenu LocalFight()
+    private GameMenu LastCountdownStep(Loadout loadout)
     {
         var menu = new GameMenu(arena);
+        menu.Settings[Dial.Loadout] = (int)loadout;
         Choose(menu, Choice.Local.Name);
         menu.Tick(new(Fire: true), new(Fire: true));
-        for (int i = 0; i < 3 * Motion.Arena.TickHz && menu.Match.Phase == Phase.Countdown; i++)
+        for (int i = 0; i < 3 * Motion.Arena.TickHz && menu.Match.Timer > Duel.Step; i++)
             menu.Tick(default, default);
+        Assert.Equal(Phase.Countdown, menu.Match.Phase);
+        return menu;
+    }
+
+    private GameMenu LocalFight(Loadout loadout = Loadout.Mixed)
+    {
+        var menu = LastCountdownStep(loadout);
+        menu.Tick(default, default);
         Assert.Equal(Phase.Fight, menu.Match.Phase);
         return menu;
     }
@@ -216,27 +226,142 @@ public class MenuTests
     }
 
     [Fact]
-    public void ReleasingBetweenStepsRearmsTheAirJumpWithoutStoringFire()
+    public void ReleasingBetweenStepsRearmsTheAirJumpAndFiresOneAimedTap()
     {
         var menu = LocalFight();
         var jump = new Controls(Jump: true);
         menu.PlayFrame(Duel.Step, default, jump);
-        menu.PlayFrame(0.008f, default, new(Fire: true));
+        menu.PlayFrame(0.008f, default, new(Aim: -Vector2.UnitY, Fire: true));
+        Assert.Empty(menu.Match.Shots);
         menu.PlayFrame(0.0085f, default, jump);
         Assert.True(menu.Match.Two.AirJumped);
+        var shot = Assert.Single(menu.Match.Shots);
+        Assert.Same(menu.Match.Two, shot.Owner);
+        Assert.Equal(-Vector2.UnitY * menu.Match.Round.BaseWeapon.Speed, shot.Velocity);
+    }
+
+    [Fact]
+    public void ABlockedTapCannotWaitForTheSecondStepToRecharge()
+    {
+        var menu = LocalFight();
+        var fire = new Controls(Fire: true);
+        menu.PlayFrame(Duel.Step, fire, default);
+        menu.PlayFrame(Duel.Step, default, fire);
+        for (int i = 0; i < 26; i++) menu.PlayFrame(Duel.Step, default, default);
+
+        // Stock Blaster is ready after 28 steps. P2 is one step behind.
+        menu.PlayFrame(0.008f, fire, fire);
+        menu.PlayFrame(0.0087f, default, default);
+        Assert.Equal(3, menu.Match.Shots.Count);
+        var shot = menu.Match.Shots[^1];
+        Assert.Same(menu.Match.One, shot.Owner);
+        Assert.Equal(2 * Duel.Step, shot.Age);
+        menu.PlayFrame(Duel.Step, default, default);
+        Assert.Equal(3, menu.Match.Shots.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACountdownTapExpiresOnTheFirstStepEvenIfItIsScripted(bool scripted)
+    {
+        var menu = LastCountdownStep(Loadout.Mixed);
+        menu.PlayFrame(0.003f, new(Fire: true), default);
+        menu.PlayFrame(0.003f, default, default);
+        if (scripted) menu.Tick(default, default);
+        else menu.PlayFrame(0.003f, default, default);
+        Assert.Equal(Phase.Fight, menu.Match.Phase);
+
+        menu.PlayFrame(Duel.Step, default, default);
         Assert.Empty(menu.Match.Shots);
     }
 
     [Fact]
-    public void PausingDiscardsMovementTapsThatHaveNotReachedAStep()
+    public void ACompletePinTapBeforeARepressFiresWeakWhileAnUnbrokenHoldTracks()
+    {
+        var menu = LocalFight(Loadout.PinOnly);
+        var up = new Controls(Aim: -Vector2.UnitY, Fire: true);
+        var right = new Controls(Aim: Vector2.UnitX, Fire: true);
+        menu.PlayFrame(0.003f, up, up);
+        menu.PlayFrame(0.003f, default, up);
+        Assert.Empty(menu.Match.Shots);
+        menu.PlayFrame(0.003f, right, right);
+
+        var pin = Assert.Single(menu.Match.Shots);
+        Assert.Same(menu.Match.One, pin.Owner);
+        Assert.Equal(1, pin.Damage);
+        Assert.Equal(-Vector2.UnitY, Vector2.Normalize(pin.Velocity));
+        Assert.Equal(0, menu.Match.One.Charge);
+        var aligned = LocalFight(Loadout.PinOnly);
+        aligned.Tick(default, right);
+        Assert.Equal(aligned.Match.Two.Charge, menu.Match.Two.Charge);
+        Assert.Equal(Vector2.UnitX, menu.Match.Two.Aim);
+    }
+
+    [Theory]
+    [InlineData(46, 1)]
+    [InlineData(47, 2)]
+    [InlineData(71, 2)]
+    public void PinReleaseBeforeARepressKeepsItsSightAndChargeTier(int heldTicks, int damage)
+    {
+        var menu = LocalFight(Loadout.PinOnly);
+        var right = new Controls(Aim: Vector2.UnitX, Fire: true);
+        for (int i = 0; i < heldTicks; i++) menu.PlayFrame(Duel.Step, right, default);
+        menu.PlayFrame(0.008f, default, default);
+        menu.PlayFrame(0.0087f, new(Aim: -Vector2.UnitY, Fire: true), default);
+
+        var pin = Assert.Single(menu.Match.Shots);
+        Assert.Equal(damage, pin.Damage);
+        Assert.Equal(Vector2.UnitX, Vector2.Normalize(pin.Velocity));
+        Assert.Equal(2 * Duel.Step, pin.Age);
+        Assert.Equal(0, menu.Match.One.Charge);
+    }
+
+    [Theory]
+    [InlineData(20, false)]
+    [InlineData(21, true)]
+    public void AReleaseDuringDashOnlySplitsTheOwnersEligibleCluster(int heldTicks, bool split)
+    {
+        var menu = LocalFight(Loadout.ClusterOnly);
+        var fire = new Controls(Fire: true);
+        for (int i = 0; i < heldTicks; i++) menu.PlayFrame(Duel.Step, fire, fire);
+        menu.PlayFrame(0.008f, new(Dash: true), fire);
+        menu.PlayFrame(0.0087f, fire, fire);
+
+        var game = menu.Match;
+        Assert.True(game.One.Dashing);
+        Assert.False(Assert.Single(game.Shots, s => s.Owner == game.Two).Fragment);
+        var own = game.Shots.Where(s => s.Owner == game.One).ToArray();
+        Assert.Equal(split ? 5 : 1, own.Length);
+        Assert.All(own, s => Assert.Equal(split, s.Fragment));
+    }
+
+    [Fact]
+    public void SprayStartsStraightAfterATapOrAnInterruptedHold()
+    {
+        var menu = LocalFight(Loadout.SprayOnly);
+        var right = new Controls(Aim: Vector2.UnitX, Fire: true);
+        menu.PlayFrame(Duel.Step / 2, right, right);
+        menu.PlayFrame(Duel.Step / 2, default, right);
+        menu.PlayFrame(Duel.Step / 2, right, default);
+        menu.PlayFrame(Duel.Step / 2, right, right);
+        for (int i = 0; i < 11; i++) menu.PlayFrame(Duel.Step, right, right);
+
+        Assert.Equal(4, menu.Match.Shots.Count);
+        Assert.All(menu.Match.Shots, shot => Assert.Equal(0, shot.Velocity.Y));
+    }
+
+    [Fact]
+    public void PausingDiscardsTapsThatHaveNotReachedAStep()
     {
         var menu = LocalFight();
-        menu.PlayFrame(0.008f, new(Jump: true), new(Dash: true));
+        menu.PlayFrame(0.008f, new(Jump: true, Fire: true), new(Dash: true));
         menu.Pause();
         menu.Navigate(MenuKey.Back);
         menu.PlayFrame(Duel.Step, default, default);
         Assert.True(menu.Match.One.Grounded);
         Assert.False(menu.Match.Two.Dashing);
+        Assert.Empty(menu.Match.Shots);
     }
 
     [Theory]
