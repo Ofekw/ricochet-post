@@ -1,0 +1,134 @@
+using System.Numerics;
+using Raylib_cs;
+using static Raylib_cs.Raylib;
+using static RicochetPost.Sheets;
+
+namespace RicochetPost;
+
+internal sealed partial class MatchView
+{
+    private static void Chevron(Vector2 tip, Vector2 axis, float size, Color tint)
+    {
+        var heel = tip - axis * size;
+        var wing = new Vector2(-axis.Y, axis.X) * size;
+        DrawLineEx(heel + wing, tip, size * 0.5f, tint);
+        DrawLineEx(heel - wing, tip, size * 0.5f, tint);
+    }
+
+    private void Keycap(float x, float y, float width, string label, bool pad = false)
+    {
+        if (pad)
+        {
+            DrawCircleV(new(x, y + 4), 25, Steel);
+            DrawCircleV(new(x, y), 25, Paper);
+        }
+        else
+        {
+            DrawRectangleRounded(new(x - width / 2, y - 18, width, 45), 0.29f, 4, Steel);
+            DrawRectangleRounded(new(x - width / 2, y - 23, width, 45), 0.29f, 4, Paper);
+        }
+        if (label.Length > 0) Text(label, x, y, 32, Ink);
+    }
+
+    private static void MailMark(float x, float y)
+    {
+        Strip(x - 88, y - 26, 52, 10, 5, Pink);
+        Strip(x - 104, y - 6, 63, 10, 5, Cyan);
+        Strip(x - 82, y + 14, 38, 10, 5, Paper);
+        Strip(x - 53, y - 34, 89, 78, 18, Pink);
+        Strip(x - 51, y - 44, 90, 74, 18, Ink);
+        Strip(x - 45, y - 39, 79, 64, 16, Cyan);
+        DrawTriangle(new(x - 28, y - 35), new(x + 1, y + 5), new(x + 48, y - 35), Paper);
+        DrawLineEx(new(x - 32, y - 36), new(x + 1, y + 5), 8, Ink);
+        DrawLineEx(new(x - 4, y + 5), new(x + 49, y - 36), 8, Ink);
+    }
+
+    private static void Courier(Vector2 at, Color tint, float scale, bool robot = false)
+    {
+        Vector2 P(float x, float y) => at + new Vector2(x, y) * scale;
+        void Box(float x, float y, float w, float h, Color color) =>
+            DrawRectangleRounded(new(P(x, y), new Vector2(w, h) * scale), 0.4f, 4, color);
+        Box(-24, 7, 48, 22, Ink);
+        Box(-20, 11, 40, 14, tint);
+        DrawLineEx(P(-8, 26), P(8, 10), scale * 5, Ink);
+        if (robot)
+        {
+            DrawLineEx(P(0, -27), P(0, -15), scale * 9, Ink);
+            DrawCircleV(P(0, -27), 7 * scale, Ink);
+            DrawCircleV(P(0, -27), 4 * scale, tint);
+            Box(-27, -12, 54, 16, Ink);
+            Box(-22, -21, 44, 35, Ink);
+            Box(-18, -17, 36, 27, tint);
+            Box(-14, -11, 28, 15, Ink);
+            DrawCircleV(P(-6, -4), 3 * scale, Paper);
+            DrawCircleV(P(6, -4), 3 * scale, Paper);
+        }
+        else
+        {
+            DrawCircleV(P(0, -6), 21 * scale, Ink);
+            DrawCircleV(P(0, -6), 17 * scale, tint);
+            Box(-22, -16, 50, 10, Ink);
+            Box(-17, -15, 42, 5, Paper);
+            Box(-6, -5, 4, 9, Ink);
+            Box(5, -5, 4, 9, Ink);
+        }
+    }
+
+    private static void ChoiceIcon(ChoiceRow? choice, Vector2 at, Color tint)
+    {
+        Vector2 P(float x, float y) => at + new Vector2(x, y);
+        if (choice == Choice.Layout)
+        {
+            for (int i = -1; i <= 1; i++)
+            {
+                var step = new Vector2(7, i == 0 ? 4 : -4);
+                var mid = P(18 * i, 0);
+                var h = new Vector2(0, 19);
+                DrawTriangle(mid - step - h, mid - step + h, mid + step + h, tint);
+                DrawTriangle(mid - step - h, mid + step + h, mid + step - h, tint);
+            }
+        }
+        else if (choice == Choice.Settings)
+        {
+            for (int i = -1; i <= 1; i++)
+            {
+                var knob = P(i == 0 ? 10 : -9, i * 16);
+                DrawLineEx(P(-24, i * 16), P(24, i * 16), 5, tint);
+                DrawCircleV(knob, 7, tint);
+            }
+        }
+        else if (choice == Choice.Controls)
+        {
+            DrawRectangleRounded(new(P(-25, -16), new Vector2(50, 28)), 0.72f, 6, tint);
+            DrawLineEx(P(-16, -4), P(-22, 17), 17, tint);
+            DrawLineEx(P(16, -4), P(22, 17), 17, tint);
+            var cut = tint.Equals(Ink) ? Gold : Ink;
+            DrawLineEx(P(-21, -3), P(-5, -3), 5, cut);
+            DrawLineEx(P(-13, -11), P(-13, 5), 5, cut);
+            DrawCircleV(P(9, 1), 3.5f, cut);
+            DrawCircleV(P(17, -7), 3.5f, cut);
+        }
+        else if (choice == Choice.Quit)
+        {
+            DrawRing(at, 16, 23, -58, 238, 36, tint);
+            DrawLineEx(P(0, -25), P(0, 1), 7, tint);
+        }
+    }
+
+    private static void Trophy(Vector2 at, Color tint)
+    {
+        DrawRing(at - new Vector2(0, 13), 18, 24, 0, 180, 24, tint);
+        DrawRectangleV(at - new Vector2(24, 16), new(48, 6), tint);
+        DrawRectangleV(at - new Vector2(14, 21), new(28, 17), tint);
+        DrawCircleV(at - new Vector2(0, 5), 14, tint);
+        DrawRectangleV(at + new Vector2(-4, 6), new(8, 14), tint);
+        DrawRectangleV(at + new Vector2(-15, 16), new(30, 7), tint);
+    }
+
+    private static void Heart(Vector2 at, Color tint)
+    {
+        DrawCircleV(at + new Vector2(-10, -6), 13, tint);
+        DrawCircleV(at + new Vector2(10, -6), 13, tint);
+        DrawTriangle(at + new Vector2(-22, -1), at + new Vector2(0, 22), at + new Vector2(22, -1), tint);
+    }
+}

@@ -6,7 +6,7 @@ public enum MenuPage { Home, Cpu, Map, Fighters, Play, Pause, Finish, Settings, 
 public enum MenuKey { Up, Down, Left, Right, Accept, Back, Shuffle }
 
 public sealed class MenuItem(string name, string hint, Action press, Func<string>? value, Action<int>? adjust,
-    DialRow? dial = null, CategoryRow? group = null)
+    DialRow? dial = null, CategoryRow? group = null, ChoiceRow? choice = null)
 {
     public string Name => name;
     public string Hint => hint;
@@ -14,6 +14,7 @@ public sealed class MenuItem(string name, string hint, Action press, Func<string
     public bool Adjustable => adjust != null;
     public DialRow? Dial => dial;
     internal CategoryRow? Group => group;
+    internal ChoiceRow? Choice => choice;
     internal void Press() => press();
     internal void Adjust(int step) => adjust?.Invoke(step);
 }
@@ -172,7 +173,7 @@ public sealed class GameMenu
         Cursor = index;
         items.Clear();
         void Add(ChoiceRow row, Action press, Func<string>? value = null, Action<int>? adjust = null) =>
-            items.Add(new(row.Name, row.Hint, press, value, adjust));
+            items.Add(new(row.Name, row.Hint, press, value, adjust, choice: row));
         switch (page)
         {
             case MenuPage.Home:

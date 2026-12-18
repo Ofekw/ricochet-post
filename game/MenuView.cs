@@ -17,6 +17,9 @@ internal sealed partial class MatchView
 
     internal static Rectangle MenuBounds(GameMenu menu, int index)
     {
+        if (menu.Page == MenuPage.Home) return index < 2
+            ? new(56, 182 + index * 122, 595, 103)
+            : new(56, 436 + (index - 2) * 83, 595, 74);
         if (menu.Page == MenuPage.Help) return new(88, 680, 642, 60);
         float step = Math.Min(84, 550f / menu.Items.Count);
         float top = 464 - step * menu.Items.Count / 2;
@@ -63,11 +66,15 @@ internal sealed partial class MatchView
         stage.DrawMap(menuClock, false);
         foreach (var seat in Seat.All)
         {
-            var at = World(arena.Start(seat)) - new Vector2(0, 19);
+            var at = World(arena.Start(seat));
             var tint = GetColor(seat.Tint);
-            DrawCircleV(at, 39, Ink);
-            DrawCircleV(at, 33, tint);
-            Text(seat.Label, at.X, at.Y, 40, Ink, true);
+            bool cpu = menu.Selected.Choice == Choice.Solo && seat == Seat.Two;
+            float x = at.X, y = at.Y - 52;
+            DrawTriangle(new(x - 32, y + 26), at + new Vector2(0, 10), new(x + 32, y + 26), Ink);
+            DrawRectangleRounded(new(x - 57, y - 42, 114, 82), 0.35f, 6, Ink);
+            DrawTriangle(new(x - 26, y + 25), at, new(x + 26, y + 25), tint);
+            DrawRectangleRounded(new(x - 50, y - 35, 100, 68), 0.25f, 6, tint);
+            Text(cpu ? "CPU" : seat.Label, x, y - 1, 55, Ink, true);
         }
         foreach (var item in Pickup.All)
         {
@@ -84,9 +91,15 @@ internal sealed partial class MatchView
     {
         bool pad = couch.FirstPad >= 0 || couch.SecondPad >= 0;
         DrawRectangle(0, 0, Size.Width, Size.Height, Fade(Ink, 0.89f));
+        if (menu.Page == MenuPage.Home)
+        {
+            Home(pad);
+            if (!audio.Available || menu.Muted)
+                Line(audio.Available ? "MUTED" : "NO AUDIO", 1545, 32, 24, 190, Steel, right: true);
+            return;
+        }
         var (section, title) = menu.Page switch
         {
-            MenuPage.Home => ("SOLDAT  +  JJ2     /     ALPHA", Size.Title),
             MenuPage.Cpu => ("SOLO   /   CPU DIFFICULTY", "Pick a rival"),
             MenuPage.Map => ("ARENA 3   /   GENERATOR", "Choose a map"),
             MenuPage.Settings => ("SETTINGS   /   BOTH FIGHTERS", "House rules"),
@@ -106,7 +119,6 @@ internal sealed partial class MatchView
         for (int i = 0; i < menu.Items.Count; i++) DrawOption(i);
         switch (menu.Page)
         {
-            case MenuPage.Home:
             case MenuPage.Map:
                 MapPreview();
                 break;
@@ -142,7 +154,7 @@ internal sealed partial class MatchView
         string change = pad ? "LEFT RIGHT" : "A D / LEFT RIGHT";
         string shortcut = menu.Page switch
         {
-            MenuPage.Home or MenuPage.Map or MenuPage.Cpu =>
+            MenuPage.Map or MenuPage.Cpu =>
                 $"{(pad ? Button(Navigation.Couch.PadShuffle) : Key(Navigation.Couch.Shuffle))}  new map",
             MenuPage.Settings or MenuPage.Rules when game.Paused => "Rules apply on restart",
             MenuPage.Rules => "New match rules",
@@ -150,11 +162,119 @@ internal sealed partial class MatchView
         };
         string hint = menu.Selected.Adjustable ? $"{change}  adjust" : "";
         string action = menu.Page == MenuPage.Rules ? "reset one" : "select";
-        Line($"{move}     {hint}     {accept}  {action}     {back}  {(menu.Page == MenuPage.Home ? "quit" : "back")}",
+        Line($"{move}     {hint}     {accept}  {action}     {back}  back",
             95, 858, 24, 1020, Steel);
         Line(shortcut, 1505, 858, 24, 370, Gold, right: true);
         if (!audio.Available || menu.Muted)
             Line(audio.Available ? "MUTED" : "NO AUDIO", 1510, 43, 22, 190, Steel, right: true);
+    }
+
+    private void Home(bool pad)
+    {
+        MailMark(123, 99);
+        Line(Size.Title.ToUpperInvariant(), 192, 107, 100, 466, Fade(Cyan, 0.36f), true);
+        Line(Size.Title.ToUpperInvariant(), 187, 100, 100, 466, Paper, true);
+        for (int i = 0; i < menu.Items.Count; i++)
+        {
+            var row = menu.Items[i];
+            var box = MenuBounds(menu, i);
+            float cy = box.Y + box.Height / 2;
+            bool focus = i == menu.Cursor;
+            bool play = i < 2;
+            var color = focus ? Ink : Paper;
+            if (play || focus)
+            {
+                Strip(box.X, box.Y + 8, box.Width - 18, box.Height, 18, focus ? Fade(Gold, 0.38f) : Ink);
+                Strip(box.X, box.Y, box.Width - 18, box.Height, 18, focus ? Gold : new Color(33, 62, 105, 255));
+                Strip(box.X + 17, box.Y, box.Width - 19, 5, 1, Fade(Paper, focus ? 0.56f : 0.17f));
+            }
+            if (play)
+            {
+                Courier(new(125, cy), Cyan, 1.12f);
+                Courier(new(185, cy), Pink, 1.12f, row.Choice == Choice.Solo);
+            }
+            else ChoiceIcon(row.Choice, new(119, cy), focus ? Ink : Steel);
+            Line(row.Name.ToUpperInvariant(), play ? 240 : 173, cy, play ? 65 : 49,
+                play ? 315 : 355, color, true);
+            if (row.Adjustable)
+                Adjuster(row.Value, box, focus ? Ink : Cyan);
+            else if (row.Choice == Choice.Settings && menu.Settings.Changed > 0)
+                Line($"{menu.Settings.Changed} changed", 548, cy, 29, 192, focus ? Ink : Gold, right: true);
+            if ((play || focus) && !row.Adjustable)
+            {
+                float tip = 595 + (focus ? 5 * MathF.Sin(menuClock * 6) : 0);
+                Chevron(new(tip, cy), Vector2.UnitX, 15, focus ? Ink : Steel);
+                if (focus) Chevron(new(tip - 19, cy), Vector2.UnitX, 15, Ink);
+            }
+        }
+        Line(menu.MapName, 715, 100, 75, 374, Paper, true);
+        var settings = menu.Settings;
+        Line(GameSettings.Format(Dial.Loadout, settings[Dial.Loadout]).ToUpperInvariant(),
+            1545, 104, 43, 428, Cyan, true, right: true);
+        DrawRectangle(697, 161, 864, 506, Ink);
+        DrawRectangle(701, 155, 856, 498, Paper);
+        for (int i = 0; i < 20; i++)
+        {
+            var tint = i % 2 == 0 ? Pink : Cyan;
+            Strip(707 + 42 * i, 155, 24, 15, 9, tint);
+            Strip(707 + 42 * i, 638, 24, 15, 9, tint);
+        }
+        Blit(preview, new(713, 170, 832, 468));
+        Trophy(new(756, 720), Gold);
+        Line($"FIRST TO {settings[Dial.Target]}", 801, 721, 44, 224, Paper, true);
+        Courier(new(1088, 720), Cyan, 0.9f);
+        float lives = settings[Dial.Lives];
+        Line($"{lives} {(lives == 1 ? "LIFE" : "LIVES")}", 1127, 721, 44, 171, Paper, true);
+        Heart(new(1373, 720), Pink);
+        Line($"{settings[Dial.Hearts]} HP", 1410, 721, 44, 140, Paper, true);
+        Prompts(pad, "Select", "Quit", shuffle: true);
+    }
+
+    private void Adjuster(string value, Rectangle box, Color tint)
+    {
+        float x = box.X + box.Width - ValueWidth / 2, y = box.Y + box.Height / 2;
+        Chevron(new(x - 97, y), -Vector2.UnitX, 11, tint);
+        Chevron(new(x + 97, y), Vector2.UnitX, 11, tint);
+        Text(value.ToUpperInvariant(), x, y, 32, tint, true);
+    }
+
+    private void Prompts(bool pad, string action, string back, bool shuffle = false)
+    {
+        const int y = 846;
+        DrawRectangle(0, 795, Size.Width, 105, Ink);
+        DrawRectangle(0, 795, Size.Width, 3, Fade(Steel, 0.32f));
+        void Pair(int x, bool horizontal)
+        {
+            var axis = horizontal ? Vector2.UnitX : Vector2.UnitY;
+            for (int d = -1; d <= 1; d += 2)
+            {
+                float cx = x + d * 28;
+                Keycap(cx, y, 46, "", pad);
+                Chevron(new Vector2(cx, y) + axis * (d * 5), axis * d, 11, Ink);
+            }
+        }
+        Pair(111, false);
+        Line("Move", 179, y, 34, 131, Paper);
+        if (menu.Selected.Adjustable)
+        {
+            Pair(380, true);
+            Line("Change", 447, y, 34, 142, Paper);
+        }
+        int start = menu.Selected.Adjustable ? 659 : 508;
+        if (pad) Keycap(start, y, 48, Button(Buttons.Jump), true);
+        else
+        {
+            Keycap(start, y, 106, Key(Seat.Two.Fire));
+            Keycap(start + 87, y, 46, Key(Seat.One.Fire));
+        }
+        Line(action, start + (pad ? 42 : 126), y, 34, 197, Paper);
+        if (shuffle)
+        {
+            Keycap(1030, y, 46, pad ? Button(Navigation.Couch.PadShuffle) : Key(Navigation.Couch.Shuffle), pad);
+            Line("New map", 1070, y, 34, 188, Paper);
+        }
+        Keycap(1389, y, 78, pad ? Button(Buttons.Back) : Key(Keys.Pause), pad);
+        Line(back, 1444, y, 34, 133, Paper);
     }
 
     private void DrawRail()
@@ -217,9 +337,7 @@ internal sealed partial class MatchView
         float lives = settings[Dial.Lives];
         string summary = $"FIRST TO {settings[Dial.Target]}    /    {lives} {(lives == 1 ? "LIFE" : "LIVES")}    /    {settings[Dial.Hearts]} HP";
         Text(summary, 1158, 658, 31, Paper);
-        Text(menu.Page == MenuPage.Map ? "GOLD  wraps      BLUE STEEL  holds"
-            : $"{GameSettings.Format(Dial.Loadout, settings[Dial.Loadout]).ToUpperInvariant()}    /    {(settings.Changed == 0 ? "STANDARD RULES" : "CUSTOM RULES")}",
-            1158, 705, 25, Cyan);
+        Text("GOLD  wraps      BLUE STEEL  holds", 1158, 705, 25, Cyan);
     }
 
     private void RivalPreview()

@@ -2,7 +2,9 @@
 
 Fire off the right edge of Soldat's Arena 3 and watch the left.
 
-Open `play\local\RicochetPost.exe` on Windows. Choose **Solo vs CPU** to practice or **Two players** for a shared-screen duel. In solo, use **CPU fighter** to pick your rival before selecting **Easy**, **Hard** or **Cracked**. Pick Jazz or Spaz, then press **F** for P1 and **Enter** for P2, or **A** on a controller. Both players can pick the same fighter. No server or online matchmaking is involved.
+Open `play\local\RicochetPost.exe` on Windows. For a private Windows x64 playtest ZIP, extract it into a new folder and run `Play.cmd` with your two installed game folders.
+
+Choose **Solo vs CPU** to practice or **Local 2P** for a shared-screen duel. In solo, use **CPU fighter** to pick your rival before selecting **Easy**, **Hard** or **Cracked**. Pick Jazz or Spaz, then press **F** for P1 and **Enter** for P2, or **A** on a controller. Both players can pick the same fighter. No server or online matchmaking is involved.
 
 ## Set up a match
 
