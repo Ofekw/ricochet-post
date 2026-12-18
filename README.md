@@ -12,13 +12,15 @@ Pick Jazz or Spaz. Both players can pick the same fighter. On the gold **Lock in
 
 Use the arrow keys, WASD or a controller to move through the menus. Press **Enter / F / A on a controller** to select and **Esc / B on a controller** to go back. You can also click a row, its arrows, the bottom controls or the arena postcard.
 
-Open **How to play** from home or while paused to see both keyboard layouts and the controller bindings. Select to advance the animated tip, use left or right to cycle, or go back to the menu you came from.
+Open **How to play** from home or while paused to see both keyboard layouts and the controller bindings. **Return a shot** shows the tag before and after a dash return. **Take the point** shows why only the last life scores. Select to advance the animated tip, use left or right to cycle, or go back to the menu you came from.
 
 **Arena** previews the layout, starting positions and enabled pickups. Each pickup has the same mark on the map and in the match. Type a seed from `0001` to `9999` to replay a generated layout, or `0000` for Arena 3. Press **R** or controller **Y** to roll a new map from the main menu, arena preview or CPU screen.
 
 **Settings** lets you change the points to win, starting lives, health, respawns, movement and dash timing. **Loadout** switches between Mixed and unlimited use of any one weapon. A single-weapon match hides the weapon packs. Select a weapon or a fixed drop to see its mark and a tip for using it. Tune Blaster and Bouncer damage, speed and dig radius, or set a pickup's respawn to **Off** to remove it.
 
-Move up or down past the visible rows or click a scroll arrow to see more rules. Back returns to the same category and scroll position. Use left and right to adjust a rule. Select it to reset just that value, or choose **Reset all rules**. Changes last until you quit. Editing rules while paused leaves the current match alone until you restart or start another one. **Sound** and **Fullscreen** stay below the categories and change immediately: left turns them off, right turns them on.
+Move up or down past the visible rows or click a scroll arrow to see more rules. Click a row to focus it. Use left and right or the row's arrows to adjust its value. **Enter / F / controller A** keeps your edits and returns to the same category, as does Back. On a rule, **R / controller Y** resets only the highlighted value. You can also click **Keep edits** or **Reset one** at the bottom. **Reset all rules** asks for confirmation.
+
+Changes last until you quit. Editing rules while paused leaves the current match alone until you restart or start another one. **Sound** and **Fullscreen** stay below the categories and change immediately: left turns them off, right turns them on.
 
 ## In the arena
 
@@ -76,7 +78,9 @@ Dig through the right deck to reach the upper-right ward. **Tide** blocks one hi
 
 Take your rival's last life to score. Terrain damage lasts between lives, then the arena rebuilds for the next point. A simultaneous last-life knockout scores nothing: replay on the roof, then on split steel ledges across the screen edge if you tie again. Players swap ends after each scored point, even across rematches.
 
-First to five points wins by default. Choose **Rematch** to keep the map or **New map + rematch** for a fresh one with the same fighters. **Esc / Start** pauses or resumes. **F11** toggles fullscreen, **M** toggles sound and **F8** during a fight saves just the game image under `captures` beside the executable.
+First to five points wins by default. **Esc / Start** pauses or resumes. **Resume** keeps the score and current rules. **Restart match** starts at 0-0 with your edits. After a win, **Rematch** keeps the map and **New map + rematch** rolls a fresh one. Both keep the fighters and apply the latest rules. If you changed the target, highlight a restart or rematch to see the new target below the current score.
+
+**F11** toggles fullscreen, **M** toggles sound and **F8** during a fight saves just the game image under `captures` beside the executable.
 
 ## Required local copies
 
@@ -109,7 +113,9 @@ Save this as `play\return.json`. From the home menu it chooses two players, read
 
 Run `dotnet .\play\local\RicochetPost.dll --playtest .\play\take1 --replay .\play\return.json` with a new or empty output folder. The usual `--soldat` and `--jj2` overrides can follow the JSON path. Inspect `frame-000354.png`, change the dash timing and replay into `take2`. `frames.json` lists the sampled ticks, game state and exact impact ticks. Keep captures private.
 
-Each step holds the given `p1` and `p2` inputs for `ticks` (default 1); omitted controls release. Use `move` and `aim` (e.g. `{"x":0,"y":1}` for down) with axes from -1 to 1, and `jump`, `fire`, `dash` or `back` booleans. A menu `key` (`up`, `down`, `left`, `right`, `accept`, `back`) or a map `digit` (0-9) uses the first tick of a step instead of advancing the match. Use explicit digits rather than random rolls. For solo, start with two `accept` steps, then ready P1 alone.
+Each step holds the given `p1` and `p2` inputs for `ticks` (default 1); omitted controls release. Use `move` and `aim` (e.g. `{"x":0,"y":1}` for down) with axes from -1 to 1, and `jump`, `fire`, `dash` or `back` booleans. A menu `key` (`up`, `down`, `left`, `right`, `accept`, `back`, `resetRule`) or a map `digit` (0-9) uses the first tick of a step instead of advancing the match. For solo, start with two `accept` steps, then ready P1 alone.
+
+On Rules, `accept` now keeps edits and goes back to the group. Replace any old `accept` step meant to reset the highlighted rule with `{"key":"resetRule"}`. This stays on the rule. Random map rolls (`shuffle` or selecting a new random map) cannot be replayed; use explicit digits instead.
 
 Add `"pads": 1` or `"pads": 2` beside `steps` to show controller prompts for the simulated seats. One pad belongs to P2 in a local duel and P1 in Solo. The default (`0`) shows keyboard prompts. The commands still come only from the script.
 

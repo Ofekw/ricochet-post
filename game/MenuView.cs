@@ -100,41 +100,29 @@ internal sealed partial class MatchView
         if (menu.Page is MenuPage.Home or MenuPage.Cpu or MenuPage.Map) Setup();
         else if (menu.Page == MenuPage.Help) Help();
         else if (menu.Page is MenuPage.Settings or MenuPage.Rules) Rulebook();
-        else OtherMenus();
+        else if (menu.Page is MenuPage.Pause or MenuPage.Finish) MatchMenu();
+        else Confirmation();
         Prompts(pad);
         if (!audio.Available || menu.Muted)
             Line(audio.Available ? "MUTED" : "NO AUDIO", 1545, 32, 24, 190, Steel, right: true);
     }
 
-    private void OtherMenus()
+    private void Confirmation()
     {
         var (section, title) = menu.Page switch
         {
-            MenuPage.Pause => (menu.MapName, "Paused"),
-            MenuPage.Finish when game.Winner is { } winner => (menu.MapName, $"{Label(winner)} wins"),
             MenuPage.Reset => ("SETTINGS   /   HOUSE RULES", "Reset rules?"),
             MenuPage.Quit => (Size.Title.ToUpperInvariant(), "Quit game?"),
             _ => throw new InvalidOperationException($"No menu for {menu.Page}.")
         };
-        Color accent = menu.Page == MenuPage.Finish ? GetColor(game.Winner!.Seat.Tint) : Cyan;
-        Line(section, 96, 46, 27, 645, accent);
-        Line(title.ToUpperInvariant(), 98, 119, 112, 648, Fade(accent, 0.31f), true);
+        Line(section, 96, 46, 27, 645, Cyan);
+        Line(title.ToUpperInvariant(), 98, 119, 112, 648, Fade(Cyan, 0.31f), true);
         Line(title.ToUpperInvariant(), 94, 113, 112, 648, Paper, true);
 
         for (int i = 0; i < menu.Items.Count; i++) DrawOption(i);
-        switch (menu.Page)
-        {
-            case MenuPage.Pause:
-            case MenuPage.Finish:
-                MatchSummary();
-                break;
-            case MenuPage.Quit:
-            case MenuPage.Reset:
-                Paragraph(menu.Page == MenuPage.Quit ? "Close the game and return to the desktop?"
-                    : $"Restore all {Dial.All.Length} rules? Your arena, sound and display stay as they are.",
-                    1154, 450, 570, 36, Paper);
-                break;
-        }
+        Paragraph(menu.Page == MenuPage.Quit ? "Close the game and return to the desktop?"
+            : $"Restore all {Dial.All.Length} rules? Your arena, sound and display stay as they are.",
+            1154, 450, 570, 36, Paper);
         Paragraph(menu.Selected.Hint, 800, 765, 1440, 25, Paper);
     }
 
@@ -259,9 +247,13 @@ internal sealed partial class MatchView
             MenuPage.Help => "Next tip",
             MenuPage.Settings when menu.Selected.Adjustable => "Toggle",
             MenuPage.Settings when menu.Selected.Group != null => "Open",
-            MenuPage.Rules => "Reset one",
+            MenuPage.Rules => "Keep edits",
             MenuPage.Map when menu.Selected.Choice == Choice.Seed => "Keep map",
             MenuPage.Cpu => menu.Selected.Adjustable ? "Switch" : "Confirm",
+            MenuPage.Pause when menu.Selected.Choice == Choice.Restart => "Restart",
+            MenuPage.Pause when menu.Selected.Choice == Choice.Resume => "Resume",
+            MenuPage.Finish when menu.Selected.Choice == Choice.Rematch => Choice.Rematch.Name,
+            MenuPage.Finish when menu.Selected.Choice == Choice.Shuffle => Choice.Roll.Name,
             _ => "Select"
         };
         string back = menu.Page switch
@@ -297,13 +289,13 @@ internal sealed partial class MatchView
             Keycap(start + 87, y, 46, Key(Seat.One.Fire));
         }
         Line(action, start + (pad ? 42 : 126), y, 34, 197, Paper);
-        if (menu.CanShuffle)
+        if (menu.SecondaryKey is { } secondary)
         {
-            float x = Prompt(menu, MenuKey.Shuffle).X + 30;
-            Keycap(x, y, 46, pad ? Button(Navigation.Couch.PadShuffle) : Key(Navigation.Couch.Shuffle), pad);
-            Line("New map", x + 40, y, 34, 158, Paper);
+            var box = Prompt(menu, secondary);
+            Keycap(box.X + 30, y, 46, pad ? Button(Navigation.Couch.PadShuffle) : Key(Navigation.Couch.Shuffle), pad);
+            Line(secondary == MenuKey.ResetRule ? "Reset one" : Choice.Roll.Name, box.X + 70, y, 34, box.Width - 74, Paper);
         }
-        else if (game.Paused && (menu.Page == MenuPage.Rules || menu.Page == MenuPage.Settings && !menu.Selected.Adjustable))
+        else if (game.Paused && menu.Page == MenuPage.Settings && !menu.Selected.Adjustable)
             Line("On restart", 1025, y, 32, 289, Gold);
         float backX = Prompt(menu, MenuKey.Back).X + 44;
         Keycap(backX, y, 78, pad ? Button(Buttons.Back) : Key(Keys.Pause), pad);
@@ -318,7 +310,6 @@ internal sealed partial class MatchView
         float x = bounds.X, y = bounds.Y, h = bounds.Height, w = bounds.Width;
         float cy = y + h / 2, right = x + w;
         bool focus = index == menu.Cursor;
-        bool edited = row.Dial is { } dial && menu.Settings[dial] != dial.Initial;
         if (focus)
         {
             Strip(-18, y + 6, right + 9, h, 14, Fade(Gold, 0.25f));
@@ -331,16 +322,7 @@ internal sealed partial class MatchView
         {
             DrawRectangleV(new(x + 15, y + h + 2), new(w - 15, 2), Fade(Steel, 0.18f));
         }
-        if (edited) DrawCircleV(new(x + 13, cy), 5, focus ? Ink : Gold);
-        var value = row.Value;
-        float labelWidth = value.Length > 0 ? w - ValueWidth(menu) - 36 : w - 54;
-        Line(row.Name.ToUpperInvariant(), x + 30, cy, (int)Math.Min(46, h * 0.74f), labelWidth, focus ? Ink : Paper, true);
-        var tint = focus ? Ink : edited ? Gold : Cyan;
-        if (row.Adjustable)
-        {
-            Adjuster(row, bounds, tint);
-        }
-        else if (value.Length > 0) Line(value, right - 28, cy, 28, ValueWidth(menu), tint, right: true);
+        Line(row.Name.ToUpperInvariant(), x + 30, cy, 46, w - 54, focus ? Ink : Paper, true);
     }
 
     private void RivalPreview()
@@ -364,15 +346,76 @@ internal sealed partial class MatchView
         }
     }
 
-    private void MatchSummary()
+    private void MatchMenu()
     {
-        Text(game.Opponent is { } cpu ? $"P1   VS   CPU / {cpu.Name.ToUpperInvariant()}" : "P1   VS   P2",
-            1158, 228, 36, Paper);
-        Text($"{game.One.Score}", 1000, 395, 162, Cyan, true);
-        Text(":", 1158, 395, 96, Paper, true);
-        Text($"{game.Two.Score}", 1316, 395, 162, Pink, true);
-        Text(Trick(), 1158, 547, 52, Gold, true);
-        Text($"FIRST TO {game.Round.Target}    /    {menu.MapName}", 1158, 643, 28, Paper);
+        bool paused = menu.Page == MenuPage.Pause;
+        var winner = paused ? null : game.Winner ?? throw new InvalidOperationException("Missing match winner.");
+        var accent = winner == null ? Cyan : GetColor(winner.Seat.Tint);
+        if (winner == null)
+        {
+            Strip(77, 68, 24, 73, 14, accent);
+            Strip(115, 68, 24, 73, 14, accent);
+        }
+        else
+        {
+            DrawCircle(114, 104, 42, Gold);
+            Trophy(new(114, 104), Ink);
+        }
+        string title = winner == null ? "PAUSED" : $"{Label(winner)} WINS";
+        Line(title, 196, 111, 111, 533, Fade(accent, 0.38f), true);
+        Line(title, 191, 104, 111, 533, Paper, true);
+
+        for (int i = 0; i < menu.Items.Count; i++)
+        {
+            var row = menu.Items[i];
+            var box = Row(menu, i);
+            float y = box.Y + box.Height / 2;
+            bool focus = i == menu.Cursor;
+            if (focus || row.Choice == Choice.Rematch || row.Choice == Choice.Shuffle) Ribbon(box, focus);
+            ChoiceIcon(row.Choice, new(box.X + 58, y), focus ? Ink : Steel);
+            Line(row.Name.ToUpperInvariant(), box.X + 111, y, 51, box.Width - 196, focus ? Ink : Paper, true);
+            if (focus) Chevron(new(box.X + box.Width - 45, y), Vector2.UnitX, 16, Ink);
+        }
+        var choice = menu.Selected.Choice;
+        string hint = menu.Selected.Hint;
+        if (choice == Choice.Settings)
+            hint = paused ? "Rule edits apply on restart." : "Rule edits apply next match.";
+        Line(hint, 409, 749, 34, 681, Paper, center: true);
+
+        ChoiceIcon(Choice.Layout, new(845, 106), Steel);
+        Line(menu.MapName, 893, 106, 54, 269, Paper, true);
+        MatchTarget(game.Round.Target, 106);
+        float next = menu.Settings[Dial.Target];
+        if (next != game.Round.Target && (choice == Choice.Restart || choice == Choice.Rematch || choice == Choice.Shuffle))
+        {
+            Line(paused ? "ON RESTART" : "NEXT MATCH", 1198, 749, 48, 353, Gold, true, right: true);
+            MatchTarget(next, 749);
+        }
+        ScoreSeat(game.One, 966, Cyan);
+        ScoreSeat(game.Two, 1350, Pink);
+        Text(":", 1158, 414, 101, Paper, true);
+        if (game.Winner is { } scorer && game.Finisher?.Owner == scorer && Trick() is { Length: > 0 } play)
+            Line($"{Label(scorer)} SCORED: {play}", 1158, 643, 53, 702, Gold, true, center: true);
+    }
+
+    private void MatchTarget(float points, int y)
+    {
+        Trophy(new(1246, y), Gold);
+        Line($"FIRST TO {points}", 1290, y, 50, 253, Paper, true);
+    }
+
+    private void ScoreSeat(Player player, int x, Color tint)
+    {
+        var cpu = player == game.Two ? game.Opponent : null;
+        Courier(new(x - 51, 245), tint, 1.22f, cpu != null);
+        Line(Label(player), x + 34, 245, 64, 113, tint, true, center: true);
+        string name = cpu is { } level ? $"{player.Character.Name} / {level.Name}" : player.Character.Name;
+        Line(name, x, 304, 36, 310, Paper, center: true);
+        Line($"{player.Score}", x, 422, 193, 272, tint, true, center: true);
+        int count = game.Round.Target;
+        float step = Math.Min(67, 292f / count);
+        for (int i = 0; i < count; i++)
+            Strip(x + (i - count / 2f) * step, 535, step - 8, 18, 7, i < player.Score ? tint : Fade(tint, 0.23f));
     }
 
 }

@@ -121,6 +121,7 @@ public sealed class MenuInput
             var action = menu.Selected.Adjustable && Inside(MenuLayout.Arrow(menu, row, false)) ? MenuKey.Left
                 : menu.Selected.Adjustable && Inside(MenuLayout.Arrow(menu, row, true)) ? MenuKey.Right
                 : MenuKey.Accept;
+            if (menu.Page == MenuPage.Rules && action == MenuKey.Accept) return true;
             menu.Navigate(action, new(Fire: true));
             return true;
         }
@@ -148,7 +149,7 @@ public sealed class MenuInput
         }
         if (IsKeyPressed(nav.Shuffle) || couch.Pressed(nav.PadShuffle))
         {
-            menu.Navigate(MenuKey.Shuffle);
+            if (menu.SecondaryKey is { } secondary) menu.Navigate(secondary);
             return;
         }
         if (menu.Page == MenuPage.Map)

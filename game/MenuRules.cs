@@ -119,6 +119,7 @@ internal sealed partial class MatchView
         if (menu.Selected.Dial is not { } dial) throw new InvalidOperationException("Missing rule for menu row.");
         float value = menu.Settings[dial];
         const int center = 1213, left = 917, width = 592, y = 352;
+        if (game.Paused) Line("On restart", center, 32, 32, 260, Gold, center: true);
         Line(menu.Selected.Name.ToUpperInvariant(), center, 100, 62, 645, Paper, true, center: true);
         Line(menu.Selected.Value.ToUpperInvariant(), center, 233, 113, 645,
             value == dial.Initial ? Cyan : Gold, true, center: true);

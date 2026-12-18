@@ -3,7 +3,7 @@ using static RicochetPost.Sheets;
 namespace RicochetPost;
 
 public enum MenuPage { Home, Cpu, Map, Fighters, Play, Pause, Finish, Settings, Rules, Reset, Help, Quit }
-public enum MenuKey { Up, Down, Left, Right, Accept, Back, Shuffle }
+public enum MenuKey { Up, Down, Left, Right, Accept, Back, Shuffle, ResetRule }
 
 public sealed class MenuItem(string name, string hint, Action press, Func<string>? value, Action<int>? adjust,
     DialRow? dial = null, CategoryRow? group = null, ChoiceRow? choice = null)
@@ -41,6 +41,7 @@ public sealed class GameMenu
     public bool Fullscreen { get; set; }
     public string MapName => arena.Seed == 0 ? Rules.Duel.Stage.Name : $"MIX {arena.Seed:0000}";
     public bool CanShuffle => Page is MenuPage.Map or MenuPage.Home or MenuPage.Cpu;
+    internal MenuKey? SecondaryKey => Page == MenuPage.Rules ? MenuKey.ResetRule : CanShuffle ? MenuKey.Shuffle : null;
     public bool ExitRequested { get; private set; }
     public event Action? Click;
 
@@ -85,6 +86,11 @@ public sealed class GameMenu
         else if (items.Count == 0) return;
         else if (key is MenuKey.Up or MenuKey.Down) Move(key == MenuKey.Down ? 1 : -1);
         else if (key == MenuKey.Accept) Selected.Press();
+        else if (key == MenuKey.ResetRule)
+        {
+            if (Selected.Dial is not { } dial) return;
+            Settings[dial] = dial.Initial;
+        }
         else if (Selected.Adjustable) Selected.Adjust(key == MenuKey.Right ? 1 : -1);
         else return;
         if (wasPaused && Page == MenuPage.Play) (heldOne, heldTwo) = (one, two);
@@ -253,7 +259,7 @@ public sealed class GameMenu
                 break;
             case MenuPage.Rules:
                 foreach (var dial in Dial.All.Where(d => d.Group == Section))
-                    items.Add(new(dial.Label, dial.Hint, () => Settings[dial] = dial.Initial,
+                    items.Add(new(dial.Label, dial.Hint, Back,
                         () => RuleValue(dial, Settings[dial]), step => Settings.Nudge(dial, step), dial));
                 break;
             case MenuPage.Reset:

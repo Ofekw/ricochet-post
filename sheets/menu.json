@@ -4,7 +4,7 @@
     "Local": { "Name": "Local 2P", "Hint": "Share a keyboard or plug in controllers. Both players can pick the same fighter." },
     "Layout": { "Name": "Arena", "Hint": "Keep Arena 3 or roll new routes inside it. Every layout has a repeatable seed." },
     "Settings": { "Name": "Settings", "Hint": "Set the lives, weapons, pickups and movement for both fighters." },
-    "Controls": { "Name": "How to play", "Hint": "Find the controls, learn the routes and return a shot." },
+    "Controls": { "Name": "How to play", "Hint": "See controls and play tips." },
     "Quit": { "Name": "Quit", "Hint": "Close Ricochet Post." },
     "Rival": { "Name": "CPU fighter", "Hint": "Switch rivals, then pick a difficulty to continue." },
     "Roll": { "Name": "New map", "Hint": "Roll again or keep this layout." },
@@ -15,19 +15,19 @@
     "Window": { "Name": "Fullscreen", "Hint": "Switch between windowed and borderless fullscreen. Shortcut: F11." },
     "Reset": { "Name": "Reset all rules", "Hint": "Restore the defaults for both fighters. Keep the map, sound and display." },
     "Cancel": { "Name": "Cancel", "Hint": "Go back without changing anything." },
-    "Resume": { "Name": "Resume", "Hint": "Continue this match with its current rules." },
-    "Restart": { "Name": "Restart match", "Hint": "Start at zero with the same fighters and your latest settings." },
-    "Picks": { "Name": "Change fighters", "Hint": "Pick again and start a new match with your latest settings." },
-    "Home": { "Name": "Main menu", "Hint": "Leave this match to change opponents, maps or rules." },
-    "Rematch": { "Name": "Rematch", "Hint": "Play again with the same fighters, on the same map." },
-    "Shuffle": { "Name": "New map + rematch", "Hint": "Keep the fighters and rules. Play the next match on a fresh layout." }
+    "Resume": { "Name": "Resume", "Hint": "Keep the score and current rules." },
+    "Restart": { "Name": "Restart match", "Hint": "Start at 0-0 with the latest rules." },
+    "Picks": { "Name": "Change fighters", "Hint": "Pick again and start at 0-0." },
+    "Home": { "Name": "Main menu", "Hint": "Leave this match. Keep your setup." },
+    "Rematch": { "Name": "Rematch", "Hint": "Same map. Keep fighters & rule edits." },
+    "Shuffle": { "Name": "New map + rematch", "Hint": "New map. Keep fighters & rule edits." }
   },
   "Guide": {
     "Aim": { "Name": "AUTO AIM", "Hint": "Hold fire to track a rival. Aim up or down to override. P1 can click to aim and fire." },
     "Wrap": { "Name": "CROSS THE EDGE", "Hint": "Run or shoot past a gold arrow to wrap around. Drop through a shaft to come out on top." },
-    "Return": { "Name": "RETURN A SHOT", "Hint": "Dash into a shot to send it back. A gold line under your tag means dash is ready." },
+    "Return": { "Name": "RETURN A SHOT", "Hint": "Dash into a shot to return it. Gold chevrons: dash ready. Arrow: returned." },
     "Dig": { "Name": "CUT A ROUTE", "Hint": "Shoot down through stripes. Blue steel holds. The arena rebuilds after each point." },
-    "Score": { "Name": "TAKE THE POINT", "Hint": "Take the last life to score. Tie once to fight on the roof, twice to start on opposite edges." }
+    "Score": { "Name": "TAKE THE POINT", "Hint": "x1: last life. Take it for +1. Hit x0 together? Roof replay. Tie again? Opposite edges." }
   },
   "Navigation": {
     "Couch": { "InitialDelay": 0.34, "Repeat": 0.095, "Threshold": 0.6, "Shuffle": "R", "PadShuffle": "RightFaceUp" }

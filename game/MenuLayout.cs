@@ -61,8 +61,9 @@ internal static class MenuLayout
         MenuKey.Right when menu.Page == MenuPage.Help => new(111, 812, 56, 68),
         MenuKey.Left when menu.Selected.Adjustable => new(324, 812, 56, 68),
         MenuKey.Right when menu.Selected.Adjustable => new(380, 812, 56, 68),
-        MenuKey.Accept => new(menu.Selected.Adjustable ? 601 : 450, 812, 355, 68),
-        MenuKey.Shuffle when menu.CanShuffle => new(1000, 812, 232, 68),
+        MenuKey.Accept => new(menu.Selected.Adjustable ? 601 : 450, 812, menu.Page == MenuPage.Rules ? 381 : 355, 68),
+        MenuKey.Shuffle or MenuKey.ResetRule when key == menu.SecondaryKey =>
+            new(1000, 812, key == MenuKey.ResetRule ? 262 : 232, 68),
         MenuKey.Back => new(1345, 812, 218, 68),
         _ => default
     };

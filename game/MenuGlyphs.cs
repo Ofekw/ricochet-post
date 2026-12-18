@@ -93,7 +93,7 @@ internal sealed partial class MatchView
         }
     }
 
-    private static void ChoiceIcon(ChoiceRow? choice, Vector2 at, Color tint)
+    private void ChoiceIcon(ChoiceRow? choice, Vector2 at, Color tint)
     {
         Vector2 P(float x, float y) => at + new Vector2(x, y);
         var cut = tint.Equals(Ink) ? Gold : Ink;
@@ -132,7 +132,7 @@ internal sealed partial class MatchView
             DrawRing(at, 16, 23, -58, 238, 36, tint);
             DrawLineEx(P(0, -25), P(0, 1), 7, tint);
         }
-        else if (choice == Choice.Roll)
+        else if (choice == Choice.Roll || choice == Choice.Shuffle)
         {
             DrawRectangleRounded(new(P(-21, -21), new Vector2(42, 42)), 0.28f, 4, tint);
             for (int i = -1; i <= 1; i++)
@@ -165,7 +165,7 @@ internal sealed partial class MatchView
                 DrawLineEx(P(i * 22, j * 3), P(i * 22, j * 18), 7, tint);
             }
         }
-        else if (choice == Choice.Original || choice == Choice.Reset)
+        else if (choice == Choice.Original || choice == Choice.Reset || choice == Choice.Restart || choice == Choice.Rematch)
         {
             DrawRing(at, 15, 22, -165, 144, 36, tint);
             DrawTriangle(P(-27, -20), P(-25, 1), P(-6, -8), tint);
@@ -174,6 +174,18 @@ internal sealed partial class MatchView
         {
             DrawLineEx(P(-22, -2), P(-5, 16), 9, tint);
             DrawLineEx(P(-11, 16), P(22, -18), 9, tint);
+        }
+        else if (choice == Choice.Resume) DrawTriangle(P(-16, -23), P(-16, 23), P(24, 0), tint);
+        else if (choice == Choice.Picks)
+        {
+            Courier(P(-12, -4), Cyan, 0.8f);
+            Courier(P(12, 4), Pink, 0.8f, game.Opponent != null);
+        }
+        else if (choice == Choice.Home)
+        {
+            DrawTriangle(P(0, -25), P(-28, -1), P(28, -1), tint);
+            DrawRectangleV(P(-19, -3), new(38, 24), tint);
+            DrawRectangleV(P(-6, 4), new(12, 17), cut);
         }
         else if (choice == Choice.Rival) Courier(at, Pink, 0.94f, true);
     }

@@ -99,6 +99,23 @@ public class MenuTests
     }
 
     [Fact]
+    public void ConfirmKeepsEditsAndReturnsToTheSelectedRuleGroup()
+    {
+        var menu = new GameMenu(arena);
+        Choose(menu, Choice.Settings.Name);
+        Choose(menu, Category.Match.Name);
+        Focus(menu, Dial.Lives.Label);
+        menu.Navigate(MenuKey.Right);
+        menu.Navigate(MenuKey.Accept);
+        Assert.Equal(MenuPage.Settings, menu.Page);
+        Assert.Equal(Category.Match.Name, menu.Selected.Name);
+
+        menu.Navigate(MenuKey.Accept);
+        Assert.Equal(MenuPage.Rules, menu.Page);
+        Assert.Equal(2, menu.Settings[Dial.Lives]);
+    }
+
+    [Fact]
     public void PointerCanScrollToTheLastRuleAndEditOnlyThatRow()
     {
         var menu = new GameMenu(arena);
@@ -113,11 +130,34 @@ public class MenuTests
         MenuInput.Point(menu, new(last.Initial == last.Max ? 490 : 740, 727), click: true);
         Assert.NotEqual(last.Initial, menu.Settings[last]);
         Assert.Equal(1, menu.Settings.Changed);
-        MenuInput.Point(menu, new(245, 727), click: true);
-        Assert.Equal(0, menu.Settings.Changed);
+        Assert.True(MenuInput.Point(menu, new(245, 727), click: true));
+        Assert.Equal(last, menu.Selected.Dial);
+        Assert.NotEqual(last.Initial, menu.Settings[last]);
         menu.Navigate(MenuKey.Down);
         Assert.Equal(menu.Items[0], menu.Selected);
         Assert.False(MenuInput.Point(menu, new(810, 181), click: true));
+    }
+
+    [Fact]
+    public void PointerResetsOnlyTheFocusedRuleAndCanKeepTheOtherEdit()
+    {
+        var menu = new GameMenu(arena);
+        Choose(menu, Choice.Settings.Name);
+        Choose(menu, Category.Match.Name);
+        MenuInput.Point(menu, new(740, 182), click: true);
+        MenuInput.Point(menu, new(740, 260), click: true);
+        MenuInput.Point(menu, new(619, 182), click: true);
+        Assert.Equal(Dial.Target, menu.Selected.Dial);
+        Assert.Equal(2, menu.Settings.Changed);
+
+        Assert.True(MenuInput.Point(menu, new(1150, 846), click: true));
+        Assert.Equal(Dial.Target.Initial, menu.Settings[Dial.Target]);
+        Assert.Equal(2, menu.Settings[Dial.Lives]);
+        Assert.Equal(0, arena.Seed);
+        Assert.True(MenuInput.Point(menu, new(854, 846), click: true));
+        Assert.Equal(MenuPage.Settings, menu.Page);
+        Assert.False(MenuInput.Point(menu, new(1150, 846), click: true));
+        Assert.Equal(2, menu.Settings[Dial.Lives]);
     }
 
     [Fact]
@@ -189,7 +229,7 @@ public class MenuTests
                 menu.Navigate(dial.Initial == dial.Max ? MenuKey.Left : MenuKey.Right);
                 Assert.NotEqual(dial.Initial, menu.Settings[dial]);
                 Assert.NotEmpty(menu.Selected.Value);
-                menu.Navigate(MenuKey.Accept);
+                menu.Navigate(MenuKey.ResetRule);
                 Assert.Equal(dial.Initial, menu.Settings[dial]);
             }
             menu.Navigate(MenuKey.Back);
