@@ -6,7 +6,7 @@ Open `play\local\RicochetPost.exe` on Windows. For a private Windows x64 playtes
 
 Choose **Solo** to practice or **Local 2P** for a shared-screen duel. On Solo, press left or right to choose **Easy**, **Hard** or **Cracked**. Open Solo to pick a **CPU fighter** and confirm the difficulty. No server or online matchmaking is involved.
 
-Pick Jazz or Spaz. Both players can pick the same fighter. The gold ribbon shows who still needs to ready up: **F** for P1, **Enter** for P2 or **A** on a controller. While waiting for the other player, press your jump key or controller **B** to change your pick. Back from fighter selection returns to the option that opened it.
+Pick Jazz or Spaz. Both players can pick the same fighter. On the gold **Lock in** ribbon, press **F** for P1, **Enter** for P2 or **A** on a controller. A check and **Ready** confirm your pick. While waiting for the other player, press your jump key or controller **B** to change it. Back from fighter selection returns to the option that opened it.
 
 ## Set up a match
 
@@ -16,7 +16,7 @@ Open **How to play** from home or while paused to see both keyboard layouts and 
 
 **Arena** previews the layout, starting positions and enabled pickups. Each pickup has the same mark on the map and in the match. Type a seed from `0001` to `9999` to replay a generated layout, or `0000` for Arena 3. Press **R** or controller **Y** to roll a new map from the main menu, arena preview or CPU screen.
 
-**Settings** lets you change the points to win, starting lives, health, respawns, movement and dash timing. **Loadout** switches between Mixed and unlimited use of any one weapon. A single-weapon match hides the weapon packs. Tune Blaster and Bouncer damage, speed and dig radius, or set a pickup's respawn to **Off** to remove it.
+**Settings** lets you change the points to win, starting lives, health, respawns, movement and dash timing. **Loadout** switches between Mixed and unlimited use of any one weapon. A single-weapon match hides the weapon packs. Select a weapon or a fixed drop to see its mark and a tip for using it. Tune Blaster and Bouncer damage, speed and dig radius, or set a pickup's respawn to **Off** to remove it.
 
 Move up or down past the visible rows or click a scroll arrow to see more rules. Back returns to the same category and scroll position. Use left and right to adjust a rule. Select it to reset just that value, or choose **Reset all rules**. Changes last until you quit. Editing rules while paused leaves the current match alone until you restart or start another one. **Sound** and **Fullscreen** stay below the categories and change immediately: left turns them off, right turns them on.
 

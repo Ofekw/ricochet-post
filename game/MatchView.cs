@@ -298,7 +298,7 @@ internal sealed partial class MatchView : IDisposable
         {
             string ready = pad ? Button(Buttons.Jump) : Key(seat.Fire);
             Keycap(x - 35, 702, ready.Length > 1 ? 108 : 49, ready, pad, Ink, 1.35f);
-            Line("READY", x + 55, 702, 69, 159, Ink, true);
+            Line("LOCK IN", x + 55, 702, 69, 159, Ink, true);
             Chevron(new(x + 240, 702), Vector2.UnitX, 16, Ink);
         }
         else

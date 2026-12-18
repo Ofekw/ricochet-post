@@ -122,6 +122,19 @@ internal sealed partial class MatchView
         Line(menu.Selected.Name.ToUpperInvariant(), center, 100, 62, 645, Paper, true, center: true);
         Line(menu.Selected.Value.ToUpperInvariant(), center, 233, 113, 645,
             value == dial.Initial ? Cyan : Gold, true, center: true);
+        string reset = $"Default: {GameSettings.Format(dial, dial.Initial)}";
+        var (id, hint) = RuleDetail(dial, value);
+        if (id != null)
+        {
+            var mark = new Vector2(center, 381);
+            DrawCircleV(mark, 82, Ink);
+            DrawRing(mark, 75, 82, 0, 360, 48, Bonus);
+            PickupGlyph(id, mark, 60, Bonus);
+            Paragraph(hint, center, 576, 627, 38, Paper, 174);
+            if (dial == Dial.Loadout) reset = $"Unlimited ammo   /   {reset}";
+            Line(reset, center, 718, 34, 641, Cyan, center: true);
+            return;
+        }
         float Mark(float v) => left + (v - dial.Min) / (dial.Max - dial.Min) * width;
         DrawRectangle(left, y - 4, width, 8, Steel);
         int steps = (int)Math.Round((dial.Max - dial.Min) / dial.Step);
@@ -133,7 +146,53 @@ internal sealed partial class MatchView
         DrawTriangle(new(start - 12, y - 44), new(start, y - 26), new(start + 12, y - 44), Cyan);
         Line(GameSettings.Format(dial, dial.Min), left, y + 58, 31, 272, Steel);
         Line(GameSettings.Format(dial, dial.Max), left + width, y + 58, 31, 272, Steel, right: true);
-        Line($"Default: {GameSettings.Format(dial, dial.Initial)}", center, 505, 34, width, Cyan, center: true);
-        Paragraph(menu.Selected.Hint, center, 651, 641, 33, Paper, 214);
+        Line(reset, center, 505, 34, width, Cyan, center: true);
+        Paragraph(hint, center, 651, 641, 33, Paper, 214);
     }
+
+    private (string? Id, string Hint) RuleDetail(DialRow dial, float value)
+    {
+        if (dial == Dial.Loadout && value != (int)Loadout.Mixed)
+        {
+            string id = Weapon.All[(int)value - 1].Id;
+            return (id, ItemTip(id) ?? $"Both fighters use {id}. Switch to Mixed for weapon drops.");
+        }
+        // Preflight binds a station choice's unit to its station ID, not its display label.
+        foreach (var station in Station.All)
+        {
+            if (!dial.Unit.Equals(station.Id, StringComparison.OrdinalIgnoreCase)) continue;
+            var configured = menu.Settings.StationFor(station);
+            if (configured.Choice == 0)
+                return (null, "The map picks first. Drops rotate on each point and refill.");
+            string id = Drop.Offer(configured, arena.Seed).Id;
+            return (id, ItemTip(id) ?? $"Every refill brings {id}. Choose Cycle to rotate drops.");
+        }
+        return (null, dial.Hint);
+    }
+
+    private static string? ItemTip(string id) => id switch
+    {
+        "Blaster" => "Hold fire to track your rival. Aim up or down to override.",
+        "Bouncer" => "Bank shots off ledges to reach a rival behind cover.",
+        "Fork" => "Fire three shots at once. Aim low to bank the bottom one.",
+        "Rime" => "Hits slow your rival. Dash to shake off the chill.",
+        "Hound" => "Fire past the edge. The shot steers toward your rival.",
+        "Furnace" => "Get close to land a hit. Fire down to lift off.",
+        "Spray" => "Tap for a straight shot. Hold for three-shot bursts.",
+        "Drill" => "Fire down to cut a shaft. Steel stops the drill.",
+        "Fuse" => "Plant a timed charge. Dash through one to kick it back.",
+        "Cluster" => "Release fire mid-flight to fan out the shards.",
+        "Pin" => "Hold fire to charge. Aim locks partway. Dash to cancel.",
+        "Hook" => "Catch it to fire sooner. It hits harder on return.",
+        "Relay" => "Dash recharges faster. Return a shot to dash again.",
+        "Rush" => "Hold fire for a shorter wait between shots.",
+        "Patch" => "Grab it when hurt to heal up to two hearts.",
+        "Vest" => "Absorb two damage. Bank shots and returns get through.",
+        "Veil" => "Veil breaks auto-aim. Aim manually to hit the wearer.",
+        "Surge" => "Bank, wrap or return: +1 damage once, up to 3.",
+        "Tide" => "Block one hit and vault up. Steer onto a higher ledge.",
+        "Ember" => "Block one hit. Aim where you want the three-shot reply.",
+        "Arc" => "Return one incoming shot without a dash.",
+        _ => null
+    };
 }
