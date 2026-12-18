@@ -47,8 +47,12 @@ public sealed class GameMenu
     public bool ExitRequested { get; private set; }
     public event Action? Click;
 
-    internal static string PickupLabel(string id, string? name = null) =>
-        id == "Rush" ? "RAPID FIRE" : name ?? id;
+    internal static string PickupLabel(string id, string? name = null) => id switch
+    {
+        "Rush" => "RAPID FIRE",
+        "Surge" => "SHOT BOOST",
+        _ => name ?? id
+    };
 
     internal static string RuleValue(DialRow dial, float value) => dial.Unit == "power"
         ? PickupLabel(Drop.Label(Station.Power, (int)value))

@@ -195,7 +195,7 @@ internal sealed partial class MatchView
         "Patch" => "Grab it when hurt to heal up to two hearts.",
         "Vest" => "Absorb two damage. Bank shots and returns get through.",
         "Veil" => "Veil breaks auto-aim. Aim manually to hit the wearer.",
-        "Surge" => "Bank, wrap or return: +1 damage once, up to 3.",
+        "Surge" => "Bank, wrap or return: +1 damage per shot below 3.",
         "Tide" => "Block one hit and vault up. Steer onto a higher ledge.",
         "Ember" => "Block one hit. Aim where you want the three-shot reply.",
         "Arc" => "Return one incoming shot without a dash.",

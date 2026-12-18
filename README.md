@@ -72,7 +72,7 @@ The right runway cycles through powers. Set **Right power-up** in **Runway drops
 | `0002` Patch | Walk over it while hurt to restore up to two hearts without losing a timed power. A one-heart match offers Relay instead. |
 | `0003` Vest | The two plates stop two damage in total. Bank shots and returns go through without spending a plate. |
 | `0004` Veil | Break your rival's auto-aim until you fire, dash or take a hit. They can still aim manually. |
-| `0005` Surge | Fire or return a shot to power it. A bank, wrap or return adds one heart of damage once, up to three. A powered shot stays powered after the timer ends, even if your rival returns it. |
+| `0005` Shot Boost | Fire or return a shot to power it. A bank, wrap or return adds one heart of damage per shot if it deals less than three. The bonus never stacks. Shots set to three or more keep their damage. A shot stays powered after the timer ends, even if your rival returns it. |
 
 Look for a split trail in the current owner's color. Return a powered shot and both tips turn your color. Blaster, Bouncer, Fork, Rime, Spray and Pin get one more bank without losing speed. Hound turns tighter. Furnace and Hook reach farther. Drill and Fuse cut wider holes. Fuse's damage radius stays the same. Cluster splits into seven shards instead of five.
 

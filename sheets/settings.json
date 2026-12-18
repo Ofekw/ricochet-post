@@ -34,13 +34,13 @@
     "BlasterLife": { "Group": "Blaster", "Label": "Shot lifetime", "Initial": "Weapon.Blaster.Lifetime", "Min": 0.6, "Max": 4, "Step": 0.2, "Unit": "s", "Hint": "How long a bolt can fly, including after crossing an edge." },
     "BlasterHole": { "Group": "Blaster", "Label": "Dig radius", "Initial": "Weapon.Blaster.Crater", "Min": 0, "Max": 80, "Step": 8, "Unit": "px", "Hint": "Try 40 or more to drill a walkable tunnel. Zero leaves terrain intact." },
 
-    "BouncerDamage": { "Group": "Bouncer", "Label": "Damage", "Initial": "Weapon.Bouncer.Damage", "Min": 1, "Max": 12, "Step": 1, "Unit": "HP", "Hint": "Damage before a Surge bonus. Repeated banks never stack the bonus." },
+    "BouncerDamage": { "Group": "Bouncer", "Label": "Damage", "Initial": "Weapon.Bouncer.Damage", "Min": 1, "Max": 12, "Step": 1, "Unit": "HP", "Hint": "Damage before Shot Boost. Extra banks never stack the bonus." },
     "BouncerDelay": { "Group": "Bouncer", "Label": "Time between shots", "Initial": "Weapon.Bouncer.Cooldown", "Min": 0.15, "Max": 0.95, "Step": 0.05, "Unit": "s", "Hint": "Short intervals put more bouncing shots in play at once." },
     "BouncerSpeed": { "Group": "Bouncer", "Label": "Shot speed", "Initial": "Weapon.Bouncer.Speed", "Min": 425, "Max": 1425, "Step": 50, "Unit": "px/s", "Hint": "The launch speed before gravity or a bank changes the shot." },
     "BouncerSize": { "Group": "Bouncer", "Label": "Shot radius", "Initial": "Weapon.Bouncer.Radius", "Min": 3, "Max": 11, "Step": 1, "Unit": "px", "Hint": "Larger shots catch the corners of smaller platforms." },
     "BouncerGravity": { "Group": "Bouncer", "Label": "Drop", "Initial": "Weapon.Bouncer.Gravity", "Min": 0, "Max": 1360, "Step": 85, "Unit": "px/s2", "Hint": "High gravity pulls each bank lower. Zero makes a straight ricochet." },
-    "BouncerBanks": { "Group": "Bouncer", "Label": "Bounces", "Initial": "Weapon.Bouncer.Bounces", "Min": 0, "Max": 12, "Step": 1, "Unit": "number", "Hint": "How many times a shot can bounce before breaking. Surge adds one bank." },
-    "BouncerCarry": { "Group": "Bouncer", "Label": "Speed after bank", "Initial": "Weapon.Bouncer.Restitution", "Min": 0.5, "Max": 1, "Step": 0.02, "Unit": "percent", "Hint": "The fraction of speed kept after each bounce. Surge keeps full speed." },
+    "BouncerBanks": { "Group": "Bouncer", "Label": "Bounces", "Initial": "Weapon.Bouncer.Bounces", "Min": 0, "Max": 12, "Step": 1, "Unit": "number", "Hint": "How many times a shot can bounce before breaking. Shot Boost adds one bank." },
+    "BouncerCarry": { "Group": "Bouncer", "Label": "Speed after bank", "Initial": "Weapon.Bouncer.Restitution", "Min": 0.5, "Max": 1, "Step": 0.02, "Unit": "percent", "Hint": "The fraction of speed kept after each bounce. Shot Boost keeps full speed." },
     "BouncerLife": { "Group": "Bouncer", "Label": "Shot lifetime", "Initial": "Weapon.Bouncer.Lifetime", "Min": 0.7, "Max": 4.7, "Step": 0.2, "Unit": "s", "Hint": "How long the shot can stay in play across all its banks." },
     "BouncerHole": { "Group": "Bouncer", "Label": "Dig radius", "Initial": "Weapon.Bouncer.Crater", "Min": 0, "Max": 96, "Step": 8, "Unit": "px", "Hint": "A crater on every bank. Even the biggest one leaves steel intact." },
 
@@ -56,7 +56,7 @@
     "CrateRate": { "Group": "Runway", "Label": "Weapon respawn", "Initial": "Station.Crate.Respawn", "Min": 0, "Max": 30, "Step": 1, "Unit": "rate", "Hint": "The left steel runway holds a limited weapon in Mixed. Fire the Fork low to bank the lower tine." },
     "CrateDelay": { "Group": "Runway", "Label": "First weapon", "Initial": "Station.Crate.Delay", "Min": 0, "Max": 20, "Step": 1, "Unit": "s", "Hint": "Time before the first left runway weapon appears." },
     "Power": { "Group": "Runway", "Label": "Right power-up", "Initial": "Station.Power.Choice", "Min": 0, "Max": 6, "Step": 1, "Unit": "power", "Hint": "Relay refunds a return dash. Rapid Fire shortens the wait between shots. Patch heals up to two hearts. At one heart, Relay replaces Patch." },
-    "PowerRate": { "Group": "Runway", "Label": "Power-up respawn", "Initial": "Station.Power.Respawn", "Min": 0, "Max": 30, "Step": 1, "Unit": "rate", "Hint": "Off removes the power-up. Surge trails stay split after the timer ends and change color on return." },
+    "PowerRate": { "Group": "Runway", "Label": "Power-up respawn", "Initial": "Station.Power.Respawn", "Min": 0, "Max": 30, "Step": 1, "Unit": "rate", "Hint": "Off removes the power-up. Shot Boost trails stay split after the timer ends and change color on return." },
     "PowerDelay": { "Group": "Runway", "Label": "First power-up", "Initial": "Station.Power.Delay", "Min": 0, "Max": 20, "Step": 1, "Unit": "s", "Hint": "Delay the first right runway drop. Vest stops two damage, but banks and returns get past it." },
     "PowerTime": { "Group": "Runway", "Label": "Power-up duration", "Initial": "Rules.Duel.PowerTime", "Min": 1, "Max": 12, "Step": 0.5, "Unit": "s", "Hint": "Timed powers replace each other. Veil breaks tracking until you fire, dash or take a hit." },
 
