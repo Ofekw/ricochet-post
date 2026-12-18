@@ -31,12 +31,41 @@ public sealed class Arena
     public required string Texture { get; init; }
     public List<Triangle> Terrain { get; } = [];
     public List<Prop> Scenery { get; } = [];
-    internal TerrainGrid Ground { get; } = new();
+    internal TerrainGrid Ground { get; private set; } = new();
+    public int Seed { get; private set; }
     private readonly List<(Vector2 Center, float Radius)> cover = [];
     private readonly List<(int Kind, Vector2 Position)> starts = [];
 
-    public Vector2 Start(SeatRow seat, bool roof = false) => FindSpawn(0, roof ? seat.RoofSpawn : seat.Spawn);
-    public Vector2 Bonus(PickupRow pickup) => FindSpawn(pickup.SpawnKind, 0);
+    public void SelectMap(int seed)
+    {
+        if (seed < 0 || seed > Generator.Remix.MaxSeed) throw new ArgumentOutOfRangeException(nameof(seed));
+        if (seed == Seed)
+        {
+            Ground.Restore();
+            return;
+        }
+        var next = new TerrainGrid(seed);
+        foreach (var t in Terrain)
+            if (t.Solid) next.Add(t.A.Position, t.B.Position, t.C.Position);
+        Ground = next;
+        Seed = seed;
+    }
+
+    public Vector2 Start(SeatRow seat, bool roof = false)
+    {
+        var point = FindSpawn(0, roof ? seat.RoofSpawn : seat.Spawn);
+        if (Seed == 0) return point;
+        int platform = roof ? (point.X < Rules.Duel.Stage.CenterX ? Ground.WestRoof : Ground.EastRoof)
+            : Passage.Runway.Offset + Passage.Runway.Span;
+        return point with { Y = Origin.Y + platform - Motion.Arena.Radius - 2 };
+    }
+
+    public Vector2 Bonus(PickupRow pickup)
+    {
+        var point = FindSpawn(pickup.SpawnKind, 0);
+        if (Seed == 0 || pickup != Pickup.Ammo) return point;
+        return point with { Y = Origin.Y + Ground.BonusPlatform - 32 };
+    }
 
     private Vector2 FindSpawn(int kind, int index)
     {

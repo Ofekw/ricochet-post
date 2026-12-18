@@ -1,0 +1,68 @@
+{
+  "Category": {
+    "Match": { "Name": "Match rules", "Hint": "Set the length of a duel and how many lives a point costs." },
+    "Arsenal": { "Name": "Loadout", "Hint": "Mix the two weapons or make either one the only shot in the match." },
+    "Blaster": { "Name": "Blaster", "Hint": "Tune the fast, straight shot and the tunnels it can carve." },
+    "Bouncer": { "Name": "Bouncer", "Hint": "Change the arc and how much speed each bank keeps." },
+    "Pickups": { "Name": "Pickups", "Hint": "Set the first appearance and return rate of each pickup separately." },
+    "Motion": { "Name": "Movement", "Hint": "Change how high, fast or floaty both fighters feel." },
+    "Timing": { "Name": "Dash & jumps", "Hint": "Adjust the dash return window and how forgiving jump timing is." }
+  },
+  "Dial": {
+    "Target": { "Group": "Match", "Label": "Points to win", "Initial": "Rules.Duel.Target", "Min": 1, "Max": 10, "Step": 1, "Unit": "number", "Hint": "Win this many points to take the match." },
+    "Lives": { "Group": "Match", "Label": "Starting lives", "Initial": "Rules.Duel.Lives", "Min": 1, "Max": 9, "Step": 1, "Unit": "number", "Hint": "Lose the last life and your rival scores. The arena stays broken between lives." },
+    "Hearts": { "Group": "Match", "Label": "Health per life", "Initial": "Rules.Duel.Hearts", "Min": 1, "Max": 12, "Step": 1, "Unit": "HP", "Hint": "How much damage each player can take before losing a life." },
+    "Respawn": { "Group": "Match", "Label": "Respawn delay", "Initial": "Rules.Duel.Respawn", "Min": 0.2, "Max": 3, "Step": 0.2, "Unit": "s", "Hint": "Brief freeze before a fighter spends another life." },
+    "Protection": { "Group": "Match", "Label": "Respawn shield", "Initial": "Rules.Duel.Protection", "Min": 0, "Max": 3, "Step": 0.25, "Unit": "s", "Hint": "A short shield for the returning player. Only applies to extra lives." },
+    "Countdown": { "Group": "Match", "Label": "Opening count", "Initial": "Rules.Duel.Countdown", "Min": 0.45, "Max": 3.45, "Step": 0.15, "Unit": "s", "Hint": "Time to find your fighter before the first point." },
+    "Restart": { "Group": "Match", "Label": "Next point count", "Initial": "Rules.Duel.Restart", "Min": 0.33, "Max": 2.73, "Step": 0.15, "Unit": "s", "Hint": "Countdown after players change ends or replay a trade." },
+    "Break": { "Group": "Match", "Label": "Point banner", "Initial": "Rules.Duel.Break", "Min": 0.35, "Max": 3.05, "Step": 0.15, "Unit": "s", "Hint": "Time to see who scored and how the last shot landed." },
+
+    "Loadout": { "Group": "Arsenal", "Label": "Weapon types", "Initial": "Rules.Duel.Arsenal", "Min": 0, "Max": 2, "Step": 1, "Unit": "loadout", "Hint": "Mixed gives you a Blaster plus limited Bouncers. Single weapons have unlimited shots and no ammo pickup." },
+    "StartingAmmo": { "Group": "Arsenal", "Label": "Starting Bouncers", "Initial": "Rules.Duel.StartingAmmo", "Min": 0, "Max": 12, "Step": 1, "Unit": "number", "Hint": "In Mixed, spend these shots first on each life, then switch to the Blaster." },
+    "TradeAmmo": { "Group": "Arsenal", "Label": "Roof Bouncers", "Initial": "Rules.Duel.TradeAmmo", "Min": 1, "Max": 12, "Step": 1, "Unit": "number", "Hint": "In Mixed, start with this many bank shots when replaying a draw on the roof." },
+    "HitGrace": { "Group": "Arsenal", "Label": "Hit protection", "Initial": "Rules.Duel.HitGrace", "Min": 0.07, "Max": 0.57, "Step": 0.05, "Unit": "s", "Hint": "After a hit, shots cannot hurt you again for this long." },
+    "Kick": { "Group": "Arsenal", "Label": "Knockback", "Initial": "Rules.Duel.Kick", "Min": 0, "Max": 700, "Step": 50, "Unit": "px/s", "Hint": "How hard each hit pushes the other fighter." },
+
+    "BlasterDamage": { "Group": "Blaster", "Label": "Damage", "Initial": "Weapon.Blaster.Damage", "Min": 1, "Max": 12, "Step": 1, "Unit": "HP", "Hint": "Health lost on a direct hit or a dash return." },
+    "BlasterDelay": { "Group": "Blaster", "Label": "Time between shots", "Initial": "Weapon.Blaster.Cooldown", "Min": 0.08, "Max": 0.68, "Step": 0.05, "Unit": "s", "Hint": "A smaller interval means a faster stream of shots." },
+    "BlasterSpeed": { "Group": "Blaster", "Label": "Shot speed", "Initial": "Weapon.Blaster.Speed", "Min": 560, "Max": 1560, "Step": 50, "Unit": "px/s", "Hint": "Slower bolts give a rival more time to dash into the shot." },
+    "BlasterSize": { "Group": "Blaster", "Label": "Shot radius", "Initial": "Weapon.Blaster.Radius", "Min": 3, "Max": 11, "Step": 1, "Unit": "px", "Hint": "A larger bolt is easier to connect with a fighter or a ledge." },
+    "BlasterGravity": { "Group": "Blaster", "Label": "Drop", "Initial": "Weapon.Blaster.Gravity", "Min": 0, "Max": 1000, "Step": 100, "Unit": "px/s2", "Hint": "Zero flies straight. Add gravity to arc bolts over cover." },
+    "BlasterLife": { "Group": "Blaster", "Label": "Shot lifetime", "Initial": "Weapon.Blaster.Lifetime", "Min": 0.6, "Max": 4, "Step": 0.2, "Unit": "s", "Hint": "How long a bolt can fly, including after crossing an edge." },
+    "BlasterHole": { "Group": "Blaster", "Label": "Dig radius", "Initial": "Weapon.Blaster.Crater", "Min": 0, "Max": 80, "Step": 8, "Unit": "px", "Hint": "Try 40 or more to drill a walkable tunnel. Zero leaves terrain intact." },
+
+    "BouncerDamage": { "Group": "Bouncer", "Label": "Damage", "Initial": "Weapon.Bouncer.Damage", "Min": 1, "Max": 12, "Step": 1, "Unit": "HP", "Hint": "Damage stays the same through every ricochet." },
+    "BouncerDelay": { "Group": "Bouncer", "Label": "Time between shots", "Initial": "Weapon.Bouncer.Cooldown", "Min": 0.15, "Max": 0.95, "Step": 0.05, "Unit": "s", "Hint": "Short intervals put more bouncing shots in play at once." },
+    "BouncerSpeed": { "Group": "Bouncer", "Label": "Shot speed", "Initial": "Weapon.Bouncer.Speed", "Min": 425, "Max": 1425, "Step": 50, "Unit": "px/s", "Hint": "The launch speed before gravity or a bank changes the shot." },
+    "BouncerSize": { "Group": "Bouncer", "Label": "Shot radius", "Initial": "Weapon.Bouncer.Radius", "Min": 3, "Max": 11, "Step": 1, "Unit": "px", "Hint": "Larger shots catch the corners of smaller platforms." },
+    "BouncerGravity": { "Group": "Bouncer", "Label": "Drop", "Initial": "Weapon.Bouncer.Gravity", "Min": 0, "Max": 1360, "Step": 85, "Unit": "px/s2", "Hint": "High gravity pulls each bank lower. Zero makes a straight ricochet." },
+    "BouncerBanks": { "Group": "Bouncer", "Label": "Bounces", "Initial": "Weapon.Bouncer.Bounces", "Min": 0, "Max": 12, "Step": 1, "Unit": "number", "Hint": "How many times a shot can bounce before breaking." },
+    "BouncerCarry": { "Group": "Bouncer", "Label": "Speed after bank", "Initial": "Weapon.Bouncer.Restitution", "Min": 0.5, "Max": 1, "Step": 0.02, "Unit": "percent", "Hint": "The fraction of speed kept after every bounce." },
+    "BouncerLife": { "Group": "Bouncer", "Label": "Shot lifetime", "Initial": "Weapon.Bouncer.Lifetime", "Min": 0.7, "Max": 4.7, "Step": 0.2, "Unit": "s", "Hint": "How long the shot can stay in play across all its banks." },
+    "BouncerHole": { "Group": "Bouncer", "Label": "Dig radius", "Initial": "Weapon.Bouncer.Crater", "Min": 0, "Max": 96, "Step": 8, "Unit": "px", "Hint": "A crater on every bank. Even the biggest one leaves steel intact." },
+
+    "AmmoRate": { "Group": "Pickups", "Label": "Ammo respawn", "Initial": "Pickup.Ammo.Respawn", "Min": 0, "Max": 30, "Step": 1, "Unit": "rate", "Hint": "Seconds after collecting ammo until it returns. Off removes it completely. Mixed only." },
+    "AmmoDelay": { "Group": "Pickups", "Label": "First ammo spawn", "Initial": "Pickup.Ammo.Delay", "Min": 0, "Max": 20, "Step": 1, "Unit": "s", "Hint": "Delay after the point starts. Zero puts ammo on the map immediately." },
+    "Ammo": { "Group": "Pickups", "Label": "Bouncers per pack", "Initial": "Rules.Duel.Ammo", "Min": 1, "Max": 18, "Step": 1, "Unit": "number", "Hint": "Collect a pack to top up to at least this many Bouncers." },
+    "ShieldRate": { "Group": "Pickups", "Label": "Shield respawn", "Initial": "Pickup.Shield.Respawn", "Min": 0, "Max": 30, "Step": 1, "Unit": "rate", "Hint": "Seconds after collecting the shield until it returns. Off removes the pickup." },
+    "ShieldDelay": { "Group": "Pickups", "Label": "First shield spawn", "Initial": "Pickup.Shield.Delay", "Min": 0, "Max": 20, "Step": 1, "Unit": "s", "Hint": "Wait this long before the first shield appears each point." },
+    "ShieldTime": { "Group": "Pickups", "Label": "Shield duration", "Initial": "Rules.Duel.ShieldTime", "Min": 0.5, "Max": 10, "Step": 0.5, "Unit": "s", "Hint": "Protection time after grabbing the shield." },
+    "Reach": { "Group": "Pickups", "Label": "Pickup reach", "Initial": "Rules.Duel.PickupReach", "Min": 26, "Max": 76, "Step": 5, "Unit": "px", "Hint": "How close to a pickup you need to be. The closer player takes it." },
+
+    "Run": { "Group": "Motion", "Label": "Run speed", "Initial": "Motion.Arena.Run", "Min": 285, "Max": 735, "Step": 25, "Unit": "px/s", "Hint": "Top running speed on land and in the air." },
+    "Jump": { "Group": "Motion", "Label": "Jump power", "Initial": "Motion.Arena.Jump", "Min": 720, "Max": 1440, "Step": 60, "Unit": "px/s", "Hint": "The upward push on takeoff. Higher jumps reach upper routes earlier." },
+    "Gravity": { "Group": "Motion", "Label": "Gravity", "Initial": "Motion.Arena.Gravity", "Min": 1150, "Max": 3150, "Step": 100, "Unit": "px/s2", "Hint": "Lower gravity leaves more time to steer in midair." },
+    "FallLimit": { "Group": "Motion", "Label": "Fall speed limit", "Initial": "Motion.Arena.FallLimit", "Min": 550, "Max": 1550, "Step": 100, "Unit": "px/s", "Hint": "Maximum speed on a long drop through the screen." },
+    "Acceleration": { "Group": "Motion", "Label": "Acceleration", "Initial": "Motion.Arena.Acceleration", "Min": 1800, "Max": 5400, "Step": 300, "Unit": "px/s2", "Hint": "How quickly a fighter can start, stop or reverse on the ground." },
+    "Steering": { "Group": "Motion", "Label": "Air control", "Initial": "Motion.Arena.AirControl", "Min": 850, "Max": 3850, "Step": 250, "Unit": "px/s2", "Hint": "How quickly you can change direction in the air." },
+    "Glide": { "Group": "Motion", "Label": "Glide descent", "Initial": "Fighter.Jazz.GlideLimit", "Min": 50, "Max": 350, "Step": 25, "Unit": "px/s", "Hint": "Lower values keep the helicopter glide airborne longer." },
+    "DoubleJump": { "Group": "Motion", "Label": "Second jump", "Initial": "Fighter.Spaz.ExtraImpulse", "Min": 540, "Max": 1340, "Step": 50, "Unit": "px/s", "Hint": "The upward push on a second tap in midair." },
+
+    "DashSpeed": { "Group": "Timing", "Label": "Dash speed", "Initial": "Dash.Return.Speed", "Min": 780, "Max": 1680, "Step": 75, "Unit": "px/s", "Hint": "How far you travel during the return window." },
+    "DashLength": { "Group": "Timing", "Label": "Return window", "Initial": "Dash.Return.Duration", "Min": 0.06, "Max": 0.26, "Step": 0.02, "Unit": "s", "Hint": "One shot can be returned during this part of a dash." },
+    "DashRate": { "Group": "Timing", "Label": "Dash recharge", "Initial": "Dash.Return.Cooldown", "Min": 0.35, "Max": 1.85, "Step": 0.1, "Unit": "s", "Hint": "How long the gold dash line takes to refill." },
+    "Grace": { "Group": "Timing", "Label": "Late jump", "Initial": "Motion.Arena.Grace", "Min": 0.02, "Max": 0.24, "Step": 0.02, "Unit": "s", "Hint": "How long a jump still works after running off a ledge." },
+    "Buffer": { "Group": "Timing", "Label": "Early jump", "Initial": "Motion.Arena.Buffer", "Min": 0.02, "Max": 0.24, "Step": 0.02, "Unit": "s", "Hint": "Remember a jump tapped just before landing or the end of a countdown." }
+  }
+}

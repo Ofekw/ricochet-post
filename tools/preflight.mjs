@@ -7,6 +7,8 @@ const schema = {
   Game: { Title: 'text', Option: 'switch', Marker: 'path' },
   Stage: { Host: 'Game', Name: 'text', Map: 'path', Version: 'count', Textures: 'path', Scenery: 'path', CenterX: 'int', CenterY: 'int', Cell: 'count' },
   Passage: { Horizontal: 'bool', Offset: 'index', Span: 'count', NearDepth: 'count', FarDepth: 'count' },
+  Landing: { X: 'index', Y: 'index', Width: 'count' },
+  Generator: { MaxSeed: 'count', Inset: 'count', Ceiling: 'count', Floor: 'count', HighRoof: 'count', LowRoof: 'count', MinGap: 'count', MaxGap: 'count', MinWing: 'count', MaxWing: 'count' },
   Archive: { Companion: 'Game', Library: 'path', Palette: 'path', SetCount: 'count' },
   Pose: { Index: 'index', Rate: 'positive' },
   Art: { Set: 'index', Index: 'index' },
@@ -16,12 +18,14 @@ const schema = {
   Motion: { TickHz: 'count', Radius: 'positive', MuzzleLift: 'amount', Gravity: 'positive', Jump: 'positive', Run: 'positive', Acceleration: 'positive', AirControl: 'positive', FallLimit: 'positive', Grace: 'positive', Buffer: 'positive', GroundSlope: 'unit' },
   Dash: { Speed: 'positive', Duration: 'positive', Cooldown: 'positive' },
   Weapon: { Name: 'text', Sprite: 'Art', Sound: 'Sample', Damage: 'count', Speed: 'positive', Radius: 'positive', Gravity: 'amount', Cooldown: 'positive', Lifetime: 'positive', Bounces: 'index', Restitution: 'unit', Crater: 'positive' },
-  Pickup: { Name: 'text', Icon: 'Art', SpawnKind: 'index', Respawn: 'positive', Size: 'positive' },
-  Rules: { Stage: 'Stage', Target: 'count', Hearts: 'count', Countdown: 'positive', Restart: 'positive', Break: 'positive', HitGrace: 'positive', Kick: 'amount', BaseWeapon: 'Weapon', BonusWeapon: 'Weapon', Ammo: 'count', TradeAmmo: 'count', ShieldTime: 'positive', PickupReach: 'positive' },
+  Pickup: { Name: 'text', Icon: 'Art', SpawnKind: 'index', Delay: 'amount', Respawn: 'amount', Size: 'positive' },
+  Rules: { Stage: 'Stage', Target: 'count', Lives: 'count', Hearts: 'count', Respawn: 'positive', Protection: 'amount', Countdown: 'positive', Restart: 'positive', Break: 'positive', HitGrace: 'positive', Kick: 'amount', BaseWeapon: 'Weapon', BonusWeapon: 'Weapon', Arsenal: 'index', StartingAmmo: 'index', Ammo: 'count', TradeAmmo: 'count', ShieldTime: 'positive', PickupReach: 'positive' },
+  Category: { Name: 'text', Hint: 'text' },
+  Dial: { Group: 'Category', Label: 'text', Initial: 'field', Min: 'amount', Max: 'positive', Step: 'positive', Unit: 'text', Hint: 'text' },
   Seat: { Label: 'text', Tint: 'color', First: 'Fighter', Spawn: 'index', RoofSpawn: 'index', Left: 'key', Right: 'key', Up: 'key', Down: 'key', Jump: 'key', Fire: 'key', Dash: 'key', Mouse: 'bool' },
   Pad: { DeadZone: 'unit', Jump: 'button', AltJump: 'button', Fire: 'button', Trigger: 'button', Dash: 'button', Back: 'button', Start: 'button' },
   Screen: { Title: 'text', Width: 'count', Height: 'count', WindowWidth: 'count', WindowHeight: 'count', FrameLimit: 'count', SpriteScale: 'positive', Flash: 'positive', Trail: 'positive' },
-  Style: { Ink: 'color', Paper: 'color', Bonus: 'color', Route: 'color', DisplayFont: 'path', TextFont: 'path' },
+  Style: { Ink: 'color', Paper: 'color', Bonus: 'color', Route: 'color', Steel: 'color', Brick: 'color', DisplayFont: 'path', TextFont: 'path' },
   Hotkey: { Pause: 'key', Lobby: 'key', Fullscreen: 'key', Mute: 'key', Capture: 'key' }
 };
 
@@ -30,6 +34,7 @@ const integer = v => Number.isInteger(v) && Math.abs(v) <= 2147483647;
 const number = v => Number.isFinite(v) && v <= 1e6;
 const types = {
   text: ['string', text],
+  field: ['float', v => text(v) && /^[A-Z]\w*\.[A-Z]\w*\.[A-Z]\w*$/.test(v), v => `Sheets.${v}`],
   switch: ['string', v => text(v) && /^--[a-z][a-z0-9-]*$/.test(v)],
   path: ['string', v => text(v) && !isAbsolute(v) && !v.includes(':') && !v.split(/[\\/]/).includes('..')],
   color: ['uint', v => text(v) && /^[0-9A-Fa-f]{6}$/.test(v), v => `0x${v}FFu`],
@@ -59,6 +64,7 @@ export function readSheets() {
 
 export function validate(sheets) {
   const issues = [];
+  const dials = new Set();
   for (const table of Object.keys(sheets)) {
     if (!Object.hasOwn(schema, table)) issues.push(`${table}: unknown sheet`);
   }
@@ -87,6 +93,20 @@ export function validate(sheets) {
         issues.push(`${path}.Cooldown: must leave time between dashes`);
       if (table === 'Rules' && row?.TradeAmmo > row?.Ammo)
         issues.push(`${path}.TradeAmmo: must fit a full ammo pickup`);
+      if (table === 'Dial' && types.field[1](row?.Initial)) {
+        const [source, key, column] = row.Initial.split('.');
+        const value = sheets[source]?.[key]?.[column];
+        const type = types[schema[source]?.[column]]?.[0];
+        const fits = n => Math.abs(n - Math.round(n)) < 1e-5;
+        if (!['float', 'int'].includes(type) || !number(value))
+          issues.push(`${path}.Initial: no numeric cell ${row.Initial}`);
+        else if (value < row.Min || value > row.Max || row.Min >= row.Max ||
+                 !fits((value - row.Min) / row.Step) || !fits((row.Max - row.Min) / row.Step) ||
+                 (type === 'int' && ![row.Min, row.Max, row.Step].every(integer)))
+          issues.push(`${path}: range must contain the default and use whole steps`);
+        if (dials.has(row.Initial)) issues.push(`${path}.Initial: duplicate dial for ${row.Initial}`);
+        dials.add(row.Initial);
+      }
     }
   }
   if (Object.keys(sheets.Seat ?? {}).length !== 2) issues.push('Seat: a duel requires two seats');
@@ -102,6 +122,24 @@ export function validate(sheets) {
       if (p.Offset + p.Span + (p.Horizontal ? cell : 0) > across || p.NearDepth + p.FarDepth > along)
         issues.push(`Passage.${id}: outside the shared screen`);
       if (p.Span <= 2 * sheets.Motion?.Arena?.Radius) issues.push(`Passage.${id}.Span: no room for a player`);
+    }
+    let covered = 0;
+    for (const [id, p] of Object.entries(sheets.Landing ?? {}).filter(([, p]) => p).sort((a, b) => a[1].X - b[1].X)) {
+      if (p.X % cell || p.Y % cell || p.Width % cell || p.X + p.Width > screen.Width || p.Y + cell > screen.Height)
+        issues.push(`Landing.${id}: must fit the terrain grid`);
+      if (p.X > covered) issues.push(`Landing.${id}: unprotected drop at x=${covered}`);
+      covered = Math.max(covered, p.X + p.Width);
+    }
+    if (covered < screen.Width) issues.push(`Landing: unprotected drop at x=${covered}`);
+    const gen = sheets.Generator?.Remix;
+    if (gen) {
+      for (const [key, value] of Object.entries(gen))
+        if (key !== 'MaxSeed' && value % cell) issues.push(`Generator.Remix.${key}: must align with terrain`);
+      if (gen.HighRoof - gen.Ceiling < 3 * cell || gen.HighRoof + 2 * cell > gen.LowRoof ||
+          gen.LowRoof > sheets.Passage?.Runway?.Offset || gen.Floor >= screen.Height ||
+          gen.MinWing > gen.MaxWing || gen.MaxWing + gen.Inset > sheets.Passage?.WestDrop?.Offset ||
+          gen.MinGap > gen.MaxGap || gen.MaxGap > screen.Width / 4 || gen.MinGap < 3 * cell)
+        issues.push('Generator.Remix: invalid range or insufficient space between routes');
     }
   }
   return issues;
@@ -166,6 +204,15 @@ function generate(sheets) {
         return types[type][2]?.(value) ?? JSON.stringify(value);
       });
       lines.push(`public static readonly ${table}Row ${id} = new("${id}", ${args.join(', ')});`);
+      const edits = Object.entries(sheets.Dial)
+        .filter(([, d]) => d.Initial.startsWith(`${table}.${id}.`))
+        .map(([name, d]) => {
+          const field = d.Initial.split('.')[2];
+          const cast = types[columns[field]][0] === 'int' ? '(int)' : '';
+          return `${field} = ${cast}settings[Sheets.Dial.${name}]`;
+        });
+      if (edits.length)
+        lines.push(`public static ${table}Row ${id}For(GameSettings settings) => ${id} with { ${edits.join(', ')} };`);
     }
     lines.push(`public static readonly ${table}Row[] All = [${Object.keys(sheets[table]).join(', ')}];`, '}');
   }

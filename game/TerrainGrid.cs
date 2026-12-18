@@ -3,7 +3,7 @@ using static RicochetPost.Sheets;
 
 namespace RicochetPost;
 
-internal enum Tile { Map, Open, Deck }
+internal enum Tile { Map, Open, Deck, Steel, Brick }
 
 internal sealed class TerrainGrid
 {
@@ -15,8 +15,11 @@ internal sealed class TerrainGrid
     private readonly List<Vector2[]>?[] faces = new List<Vector2[]>?[Columns * Rows];
 
     public Tile this[int x, int y] => tiles[y * Columns + x];
+    public int WestRoof { get; private set; }
+    public int EastRoof { get; private set; }
+    public int BonusPlatform { get; private set; }
 
-    public TerrainGrid()
+    public TerrainGrid(int seed = 0)
     {
         foreach (var passage in Passage.All)
         {
@@ -29,15 +32,85 @@ internal sealed class TerrainGrid
                 for (int j = start; j < end; j++)
                     tiles[across ? j * Columns + i : i * Columns + j] = Tile.Open;
                 if (!across) continue;
-                int deck = end * Columns + i;
-                tiles[deck] = Tile.Deck;
-                var p = Arena.Origin + new Vector2(i, end) * Cell;
-                var w = Vector2.UnitX * Cell;
-                var h = Vector2.UnitY * Cell;
-                faces[deck] = [[p, p + w, p + w + h, p + h]];
+                SetTile(i, end, Tile.Deck);
             }
         }
+        if (seed != 0) Generate(seed);
+        // Stagger the permanent landings so a shaft can wrap without becoming an infinite fall.
+        foreach (var ledge in Landing.All)
+        {
+            int left = ledge.X / Cell, right = (ledge.X + ledge.Width) / Cell, row = ledge.Y / Cell;
+            if (ledge.Y < Passage.Runway.Offset)
+            {
+                int exit = ledge.X < Screen.Shared.Width / 2 ? left - 4 : right;
+                Fill(exit, row - 4, 4, 11, Tile.Open);
+            }
+            for (int x = left; x < right; x++) SetTile(x, row, Tile.Steel);
+        }
         original = (Tile[])tiles.Clone();
+    }
+
+    private void Fill(int x, int y, int width, int height, Tile type)
+    {
+        if (x < 0 || y < 0 || width <= 0 || height <= 0 || x + width > Columns || y + height > Rows)
+            throw new InvalidDataException($"Invalid terrain region {x},{y} ({width}x{height}).");
+        for (int row = y; row < y + height; row++)
+        for (int col = x; col < x + width; col++) SetTile(col, row, type);
+    }
+
+    private void Generate(int seed)
+    {
+        var random = new Random(seed);
+        var spec = Generator.Remix;
+        int Roll(int min, int max) => random.Next(min / Cell, max / Cell + 1);
+        int inset = spec.Inset / Cell, mid = Columns / 2;
+        int deck = (Passage.Runway.Offset + Passage.Runway.Span) / Cell;
+        // Keep the real PMS shell, drop shafts, and outer runways. Cut a new arena inside.
+        Fill(inset, spec.Ceiling / Cell, Columns - 2 * inset, (spec.Floor - spec.Ceiling) / Cell, Tile.Open);
+
+        int left = Roll(spec.HighRoof, spec.LowRoof);
+        int right = Roll(spec.HighRoof, spec.LowRoof);
+        if (right == left) right += left == spec.LowRoof / Cell ? -2 : 2;
+        WestRoof = left * Cell;
+        EastRoof = right * Cell;
+        BonusPlatform = Roll(spec.HighRoof - 2 * Cell, spec.LowRoof) * Cell;
+
+        // The central prize, two high starts and two low starts all get clear headroom.
+        int centerWidth = random.Next(3, 6);
+        Fill(mid - centerWidth, BonusPlatform / Cell, centerWidth * 2, random.Next(1, 4), Tile.Brick);
+        int gap = Roll(spec.MinGap, spec.MaxGap);
+        for (int side = 0; side < 2; side++)
+        {
+            int roof = side == 0 ? left : right;
+            void Shelf(int start, int end, int y, int height, Tile tile = Tile.Brick) =>
+                Fill(side == 0 ? start : Columns - end, y, end - start, height, tile);
+
+            int lip = mid - gap / 2;
+            Shelf(inset, lip, deck, 1, Tile.Deck);
+            Shelf(random.Next(17, 23), lip, deck + 1, random.Next(1, 4));
+            if (random.Next(2) == 0) Shelf(lip - random.Next(2, 5), lip, deck + 4, 2);
+            Shelf(random.Next(22, 29), mid - 5, roof, random.Next(1, 4));
+            int wing = Roll(spec.MinWing, spec.MaxWing);
+            Shelf(inset, inset + wing, Roll(spec.HighRoof, spec.LowRoof), random.Next(1, 3));
+            if (random.Next(2) == 0) Shelf(inset, inset + random.Next(3, 7), deck + 5, 1);
+        }
+        if (random.Next(3) != 0)
+            Fill(mid - 2, BonusPlatform / Cell + 2, 4, random.Next(4, 8), Tile.Brick);
+    }
+
+    private void SetTile(int x, int y, Tile type)
+    {
+        int id = y * Columns + x;
+        tiles[id] = type;
+        if (type == Tile.Open)
+        {
+            faces[id] = null;
+            return;
+        }
+        var p = Arena.Origin + new Vector2(x, y) * Cell;
+        var w = Vector2.UnitX * Cell;
+        var h = Vector2.UnitY * Cell;
+        faces[id] = [[p, p + w, p + w + h, p + h]];
     }
 
     public void Restore() => original.CopyTo(tiles, 0);
@@ -56,8 +129,9 @@ internal sealed class TerrainGrid
         {
             var center = Arena.Origin + new Vector2(x + 0.5f, y + 0.5f) * Cell;
             var d = Vector2.Abs(center - at);
-            if (Math.Max(d.X, d.Y) <= radius && d.X + d.Y <= radius + clearance)
-                tiles[Mod(y, Rows) * Columns + Mod(x, Columns)] = Tile.Open;
+            int id = Mod(y, Rows) * Columns + Mod(x, Columns);
+            if (tiles[id] != Tile.Steel && Math.Max(d.X, d.Y) <= radius && d.X + d.Y <= radius + clearance)
+                tiles[id] = Tile.Open;
         }
     }
 

@@ -9,6 +9,8 @@ internal sealed class StageView : IDisposable
 {
     private static readonly ScreenRow ScreenSize = Screen.Shared;
     private static readonly Color Rail = GetColor(Style.Arena.Route);
+    private static readonly Color Steel = GetColor(Style.Arena.Steel);
+    private static readonly Color Brick = GetColor(Style.Arena.Brick);
     private static readonly Color Ink = GetColor(Style.Arena.Ink);
     private readonly Arena arena;
     private readonly RenderTexture2D map;
@@ -122,6 +124,22 @@ internal sealed class StageView : IDisposable
                 {
                     var src = new Rectangle(x, ScreenSize.Height - y - cell, width, -cell);
                     DrawTexturePro(map.Texture, src, new(x, y, width, cell), Vector2.Zero, 0, Color.White);
+                }
+                else if (tile == Tile.Brick)
+                {
+                    DrawRectangle(x, y, width, cell, Ink);
+                    DrawRectangle(x + 1, y, width - 2, cell - 2, Brick);
+                    DrawRectangle(x + 1, y + 4, width - 2, cell - 6, Fade(Ink, 0.48f));
+                    for (int i = x + (row % 2 + 1) * cell; i < x + width; i += 2 * cell)
+                        DrawRectangle(i - 2, y, 3, cell, Ink);
+                }
+                else if (tile == Tile.Steel)
+                {
+                    DrawRectangle(x, y, width, cell, Ink);
+                    DrawRectangle(x, y, width, 5, Steel);
+                    DrawRectangle(x, y + cell - 4, width, 3, Steel);
+                    for (int i = x + cell / 2; i < x + width; i += cell)
+                        DrawCircle(i, y + cell / 2, 3, Steel);
                 }
                 else if (tile == Tile.Deck)
                 {

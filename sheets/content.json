@@ -11,6 +11,18 @@
     "WestDrop": { "Horizontal": false, "Offset": 400, "Span": 160, "NearDepth": 280, "FarDepth": 180 },
     "EastDrop": { "Horizontal": false, "Offset": 1040, "Span": 160, "NearDepth": 280, "FarDepth": 180 }
   },
+  "Landing": {
+    "WestEnd": { "X": 0, "Y": 600, "Width": 220 },
+    "WestFoot": { "X": 220, "Y": 780, "Width": 180 },
+    "WestCatch": { "X": 400, "Y": 160, "Width": 160 },
+    "Basin": { "X": 560, "Y": 820, "Width": 480 },
+    "EastCatch": { "X": 1040, "Y": 160, "Width": 160 },
+    "EastFoot": { "X": 1200, "Y": 780, "Width": 180 },
+    "EastEnd": { "X": 1380, "Y": 600, "Width": 220 }
+  },
+  "Generator": {
+    "Remix": { "MaxSeed": 9999, "Inset": 200, "Ceiling": 180, "Floor": 800, "HighRoof": 300, "LowRoof": 420, "MinGap": 160, "MaxGap": 360, "MinWing": 100, "MaxWing": 200 }
+  },
   "Archive": {
     "Sprites": { "Companion": "Jazz2", "Library": "Anims.j2a", "Palette": "Castle1.j2t", "SetCount": 109 }
   },

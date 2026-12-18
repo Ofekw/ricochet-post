@@ -158,6 +158,73 @@ public class DuelTests
     }
 
     [Fact]
+    public void DrillingAnOpenShaftStillLeavesASolidLandingAfterWrap()
+    {
+        var game = Start();
+        for (int tick = 0; tick < 180; tick++) game.Tick(new(Aim: Vector2.UnitY, Fire: true), default);
+        int laps = 0;
+        for (int tick = 0; tick < 5 * Motion.Arena.TickHz; tick++)
+        {
+            var before = game.One.Position.Y;
+            game.Tick(default, default);
+            if (before - game.One.Position.Y > 800) laps++;
+        }
+        Assert.True(game.One.Grounded && laps <= 1, $"No stable landing: {laps} laps, last position {game.One.Position}.");
+    }
+
+    [Fact]
+    public void LoadoutAndPickupTimingBelongToTheCurrentMatchOnly()
+    {
+        var game = new Duel(arena);
+        var settings = new GameSettings
+        {
+            [Dial.Loadout] = (int)Loadout.BouncerOnly,
+            [Dial.BouncerSpeed] = 625,
+            [Dial.ShieldDelay] = 1,
+            [Dial.ShieldRate] = 2,
+            [Dial.AmmoRate] = 0
+        };
+        game.Configure(settings);
+        game.Tick(new(Fire: true), new(Fire: true));
+        for (int i = 0; i < 3 * Motion.Arena.TickHz && game.Phase == Phase.Countdown; i++) game.Tick(default, default);
+
+        game.Tick(new(Fire: true), default);
+        Assert.Equal(625, Assert.Single(game.Shots).Weapon.Speed);
+        Assert.False(game.Available(Pickup.Ammo));
+        Assert.False(game.Available(Pickup.Shield));
+        for (int i = 0; i < Motion.Arena.TickHz; i++) game.Tick(default, default);
+        Assert.True(game.Available(Pickup.Shield));
+        for (int i = 0; i < Motion.Arena.TickHz * 2 && game.One.Shield == 0; i++)
+            game.Tick(new(Move: game.One.Position.X < 12 ? 1 : 0), default);
+        Assert.True(game.One.Shield > 0);
+        Assert.False(game.Available(Pickup.Shield));
+        for (int i = 0; i < Motion.Arena.TickHz * 2 + 4; i++) game.Tick(new(Move: 1), default);
+        Assert.True(game.Available(Pickup.Shield));
+
+        var other = Start();
+        other.Tick(new(Fire: true), default);
+        Assert.Equal(Weapon.Blaster, Assert.Single(other.Shots).Weapon);
+        Assert.True(other.Available(Pickup.Ammo));
+    }
+
+    [Fact]
+    public void AnExtraLifeRestartsTheFighterBeforeAwardingTheLastKnockout()
+    {
+        var game = new Duel(arena);
+        var options = new GameSettings { [Dial.Lives] = 2, [Dial.Hearts] = 1, [Dial.Target] = 1 };
+        game.Configure(options);
+        game.Tick(new(Fire: true), new(Fire: true));
+        for (int i = 0; i < 5 * Motion.Arena.TickHz && game.Phase != Phase.Respawn; i++)
+            game.Tick(new(Fire: true), default);
+        Assert.Equal(Phase.Respawn, game.Phase);
+        Assert.Equal((2, 1, 0), (game.One.Lives, game.Two.Lives, game.One.Score));
+        for (int i = 0; i < 10 * Motion.Arena.TickHz && game.Phase != Phase.Won; i++)
+            game.Tick(new(Fire: true), default);
+        Assert.Equal(Phase.Won, game.Phase);
+        Assert.Equal((1, 0), (game.One.Score, game.Two.Lives));
+    }
+
+    [Fact]
     public void BlasterKnockoutsFinishAtFiveAndRequireANewPressForTheRematch()
     {
         var game = Start();

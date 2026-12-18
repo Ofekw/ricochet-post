@@ -50,4 +50,40 @@ public class ContentTests
             Assert.True(contact.Normal.Y < -0.8f);
         });
     }
+
+    [Fact]
+    public void RemixedArenasVaryBySeedAndKeepStartsAndPickupsClear()
+    {
+        var map = Arena.Load(GameFiles.Open([]));
+        var layouts = new HashSet<string>();
+        string Footprint()
+        {
+            var solid = new List<char>();
+            for (int y = 10; y < Arena.Size.Y; y += 20)
+                for (int x = 10; x < Arena.Size.X; x += 20)
+                    solid.Add(map.Contact(Arena.Origin + new Vector2(x, y), 1, false, out _) ? '#' : '.');
+            return new string(solid.ToArray());
+        }
+
+        var classic = Footprint();
+        for (int seed = 1; seed <= 32; seed++)
+        {
+            map.SelectMap(seed);
+            Assert.True(layouts.Add(Footprint()), $"Duplicate layout at seed {seed}.");
+            foreach (var seat in Seat.All)
+            foreach (bool roof in new[] { false, true })
+            {
+                var start = map.Start(seat, roof);
+                Assert.False(map.Contact(start, Motion.Arena.Radius, false, out _), $"Blocked spawn {start} on {seed}.");
+                Assert.True(map.Contact(start + new Vector2(0, 12), Motion.Arena.Radius, false, out _));
+            }
+            foreach (var pickup in Pickup.All)
+                Assert.False(map.Contact(map.Bonus(pickup), 18, false, out _), $"Buried {pickup.Name} on {seed}.");
+        }
+        var last = Footprint();
+        map.SelectMap(0);
+        Assert.Equal(classic, Footprint());
+        map.SelectMap(32);
+        Assert.Equal(last, Footprint());
+    }
 }
