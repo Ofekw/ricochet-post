@@ -19,6 +19,7 @@ public sealed class Shot
     public bool Returned { get; internal set; }
     public bool Wrapped { get; private set; }
     public float Age { get; internal set; }
+    internal int Digs { get; set; }
 
     internal static float StartOffset(WeaponRow weapon) => Motion.Arena.Radius - weapon.Radius;
 
@@ -566,6 +567,9 @@ public sealed class Duel(Arena arena)
                 bool bank = shot.Bounces < weapon.Bounces && Vector2.Dot(shot.Velocity, hit.Normal) < 0;
                 Impact?.Invoke(Arena.Wrap(surface), shot.Owner.Seat, bank ? ImpactKind.Bank : ImpactKind.Chip);
                 PlayCue?.Invoke(Cue.Chip);
+                // Only follow the hole if the dig actually cleared it. Steel and intact cover stop the drill.
+                if (weapon == Weapon.Drill && shot.Digs++ < 3 && !arena.Contact(shot.Position, weapon.Radius, true, out _))
+                    continue;
                 if (shot.Bounces >= weapon.Bounces) return false;
                 shot.MoveTo(shot.Position + hit.Normal * (hit.Depth + 0.01f));
                 if (bank)

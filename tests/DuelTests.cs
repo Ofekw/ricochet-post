@@ -622,4 +622,22 @@ public class DuelTests
         game.Tick(held, default);
         Assert.Equal(0, game.Shots[^1].Velocity.Y);
     }
+
+    [Fact]
+    public void OneDrillCanOpenTheDropButCannotGoThroughTheSteelCatch()
+    {
+        arena.SelectMap(3);
+        var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.DrillOnly });
+        var down = new Controls(Aim: Vector2.UnitY, Fire: true);
+        game.Tick(down, default);
+        for (int i = 0; i < 20; i++) game.Tick(default, default);
+        Assert.True(Assert.Single(game.Shots).Position.Y > 240);
+        for (int i = 0; i < 140; i++) game.Tick(default, default);
+        Assert.True(game.One.Grounded && game.One.Position.Y < -300);
+        var landing = game.One.Position;
+        game.Tick(down, default);
+        for (int i = 0; i < 60; i++) game.Tick(default, default);
+        Assert.Empty(game.Shots);
+        Assert.Equal(landing, game.One.Position);
+    }
 }

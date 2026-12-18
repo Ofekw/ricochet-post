@@ -19,7 +19,7 @@
     "Restart": { "Group": "Match", "Label": "Next point count", "Initial": "Rules.Duel.Restart", "Min": 0.33, "Max": 2.73, "Step": 0.15, "Unit": "s", "Hint": "Countdown after players change ends or replay a trade." },
     "Break": { "Group": "Match", "Label": "Point banner", "Initial": "Rules.Duel.Break", "Min": 0.35, "Max": 3.05, "Step": 0.15, "Unit": "s", "Hint": "Time to see who scored and how the last shot landed." },
 
-    "Loadout": { "Group": "Arsenal", "Label": "Weapon types", "Initial": "Rules.Duel.Arsenal", "Min": 0, "Max": 7, "Step": 1, "Unit": "loadout", "Hint": "Mixed adds limited weapon packs to your Blaster. Single weapons have unlimited shots and no ammo pickups." },
+    "Loadout": { "Group": "Arsenal", "Label": "Weapon types", "Initial": "Rules.Duel.Arsenal", "Min": 0, "Max": 8, "Step": 1, "Unit": "loadout", "Hint": "Mixed adds limited weapon packs to your Blaster. Single weapons have unlimited shots and no ammo pickups." },
     "StartingAmmo": { "Group": "Arsenal", "Label": "Starting Bouncers", "Initial": "Rules.Duel.StartingAmmo", "Min": 0, "Max": 12, "Step": 1, "Unit": "number", "Hint": "In Mixed, spend these shots first on each life, then switch to the Blaster." },
     "TradeAmmo": { "Group": "Arsenal", "Label": "Roof Bouncers", "Initial": "Rules.Duel.TradeAmmo", "Min": 1, "Max": 12, "Step": 1, "Unit": "number", "Hint": "In Mixed, start with this many bank shots when replaying a draw on the roof." },
     "HitGrace": { "Group": "Arsenal", "Label": "Hit protection", "Initial": "Rules.Duel.HitGrace", "Min": 0.07, "Max": 0.57, "Step": 0.05, "Unit": "s", "Hint": "After a hit, shots cannot hurt you again for this long." },
@@ -51,7 +51,7 @@
     "ShieldTime": { "Group": "Pickups", "Label": "Shield duration", "Initial": "Rules.Duel.ShieldTime", "Min": 0.5, "Max": 10, "Step": 0.5, "Unit": "s", "Hint": "Protection time after grabbing the shield." },
     "Reach": { "Group": "Pickups", "Label": "Pickup reach", "Initial": "Rules.Duel.PickupReach", "Min": 26, "Max": 76, "Step": 5, "Unit": "px", "Hint": "How close to a pickup you need to be. The closer player takes it." },
 
-    "Crate": { "Group": "Runway", "Label": "Left weapon", "Initial": "Station.Crate.Choice", "Min": 0, "Max": 5, "Step": 1, "Unit": "crate", "Hint": "Cycle changes the pack each point and refill. Pick one weapon to practice it instead." },
+    "Crate": { "Group": "Runway", "Label": "Left weapon", "Initial": "Station.Crate.Choice", "Min": 0, "Max": 6, "Step": 1, "Unit": "crate", "Hint": "Cycle changes the pack each point and refill. Pick one weapon to practice it instead." },
     "CrateRate": { "Group": "Runway", "Label": "Weapon respawn", "Initial": "Station.Crate.Respawn", "Min": 0, "Max": 30, "Step": 1, "Unit": "rate", "Hint": "The left steel runway holds a limited weapon in Mixed. Fire the Fork low to bank the lower tine." },
     "CrateDelay": { "Group": "Runway", "Label": "First weapon", "Initial": "Station.Crate.Delay", "Min": 0, "Max": 20, "Step": 1, "Unit": "s", "Hint": "Time before the first left runway weapon appears." },
     "PowerRate": { "Group": "Runway", "Label": "Power-up respawn", "Initial": "Station.Power.Respawn", "Min": 0, "Max": 30, "Step": 1, "Unit": "rate", "Hint": "The right runway holds Relay. Dash recovery is twice as fast and a clean return refunds your dash." },
