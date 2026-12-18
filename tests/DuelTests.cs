@@ -108,15 +108,19 @@ public class DuelTests
         Assert.Empty(game.Shots);
     }
 
-    [Fact]
-    public void ReturningAClusterTransfersControlOfTheSplitAcrossTheSeam()
+    [Theory]
+    [InlineData(0, 76, 5)]
+    [InlineData(5, 101, 7)]
+    public void ReturningAClusterTransfersControlOfTheSplitAcrossTheSeam(int seed, int run, int count)
     {
+        arena.SelectMap(seed);
         var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.ClusterOnly });
-        for (int i = 0; i < 76; i++) game.Tick(new(Move: -1), new(Move: 1));
+        for (int i = 0; i < run; i++) game.Tick(new(Move: -1), new(Move: 1));
         for (int i = 0; i < 30; i++) game.Tick(default, default);
         var hold = new Controls(Fire: true);
         game.Tick(hold, default);
         var shell = Assert.Single(game.Shots);
+        Assert.False(shell.Powered);
         for (int i = 0; i < 100 && Arena.Delta(shell.Position, game.Two.Position).Length() > 105; i++)
             game.Tick(hold, default);
         game.Tick(hold, new(Move: 1, Dash: true, Fire: true));
@@ -125,8 +129,12 @@ public class DuelTests
         Assert.Same(shell, Assert.Single(game.Shots));
         Assert.True(shell.Returned && shell.Wrapped);
         game.Tick(default, default);
-        Assert.Equal(5, game.Shots.Count);
-        Assert.All(game.Shots, shard => Assert.True(shard.Fragment && shard.Returned && shard.Wrapped && shard.Owner == game.Two));
+        Assert.Equal(count, game.Shots.Count);
+        Assert.All(game.Shots, shard =>
+        {
+            Assert.True(shard.Fragment && shard.Returned && shard.Wrapped && shard.Owner == game.Two);
+            Assert.Equal(seed == 5 ? 2 : 1, shard.Damage);
+        });
     }
 
     [Fact]
@@ -437,6 +445,47 @@ public class DuelTests
         Assert.Equal(Fighter.Jazz, game.One.Character);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARunwayLoadoutClearsOnDeathOrOnTheWinnersRematch(bool carrierWins)
+    {
+        arena.SelectMap(5);
+        var game = Start(new GameSettings
+        {
+            [Dial.Target] = 1, [Dial.Hearts] = 1, [Dial.Lives] = carrierWins ? 1 : 2, [Dial.Crate] = 1
+        });
+        for (int i = 0; i < 190; i++) game.Tick(default, new(Move: 1));
+        for (int i = 0; i < 20; i++) game.Tick(default, default);
+        Assert.Equal(Pickup.Surge, game.Two.Power);
+        Assert.Equal(Weapon.Fork, game.Two.CurrentWeapon);
+        for (int i = 0; i < 180 && game.Phase == Phase.Fight; i++)
+            game.Tick(new(Fire: !carrierWins), new(Fire: carrierWins));
+        Assert.Empty(game.Shots);
+        if (carrierWins)
+        {
+            Assert.Same(game.Two, game.Winner);
+            Assert.True(game.Finisher?.Powered);
+            game.Tick(default, default);
+            game.Tick(default, new(Fire: true));
+            Assert.Equal(Phase.Select, game.Phase);
+            Assert.True(game.Available(Pickup.Surge) && game.Available(Pickup.Fork));
+        }
+        else
+        {
+            Assert.Equal(Phase.Respawn, game.Phase);
+            Assert.Null(game.Two.Power);
+            Assert.Equal(0, game.Two.Ammo);
+            for (int i = 0; i < 120 && game.Phase == Phase.Respawn; i++) game.Tick(default, default);
+            Assert.Equal(Phase.Fight, game.Phase);
+            Assert.True(game.Two.Shield > 0);
+        }
+        Assert.Null(game.Two.Power);
+        Assert.Equal(0, game.Two.PowerTime);
+        Assert.Equal(Weapon.Blaster, game.Two.CurrentWeapon);
+        Assert.Null(game.Finisher);
+    }
+
     [Fact]
     public void MirroredFireResolvesTradesAndSharesTheDecidingSlopeAcrossRematches()
     {
@@ -682,6 +731,145 @@ public class DuelTests
         Assert.Null(game.Two.Power);
         for (int i = 0; i < 22; i++) game.Tick(default, hold);
         Assert.Single(game.Shots);
+    }
+
+    [Fact]
+    public void TheLastSurgeBoltKeepsItsSeamBonusInFlightButTheNextShotDoesNot()
+    {
+        arena.SelectMap(5);
+        var game = Start(new GameSettings { [Dial.PowerTime] = 1, [Dial.Loadout] = (int)Loadout.BlasterOnly });
+        for (int i = 0; i < 105; i++) game.Tick(default, new(Move: 1));
+        Assert.Equal(Pickup.Surge, game.Two.Power);
+        for (int i = 0; i < 120 && game.Two.PowerTime > 0.12f; i++) game.Tick(default, default);
+        game.Tick(default, new(Fire: true));
+        var last = Assert.Single(game.Shots);
+        Assert.Equal(1, last.Damage);
+        for (int i = 0; i < 23; i++) game.Tick(default, default);
+        Assert.Null(game.Two.Power);
+        Assert.True(last.Wrapped);
+        for (int i = 0; i < 110; i++) game.Tick(default, default);
+        Assert.Equal(game.Round.Hearts - 2, game.One.Health);
+        game.Tick(default, new(Fire: true));
+        for (int i = 0; i < 110; i++) game.Tick(default, default);
+        Assert.Equal(game.Round.Hearts - 3, game.One.Health);
+    }
+
+    [Theory]
+    [InlineData(Loadout.BlasterOnly)]
+    [InlineData(Loadout.BouncerOnly)]
+    [InlineData(Loadout.ForkOnly)]
+    [InlineData(Loadout.RimeOnly)]
+    [InlineData(Loadout.SprayOnly)]
+    [InlineData(Loadout.PinOnly)]
+    public void AChargedSkimKeepsSpeedButBankingAndWrappingPayOnlyOnce(Loadout loadout)
+    {
+        arena.SelectMap(5);
+        var game = Start(new GameSettings { [Dial.Loadout] = (int)loadout, [Dial.BouncerGravity] = 0 });
+        for (int i = 0; i < 101; i++) game.Tick(default, new(Move: 1));
+        for (int i = 0; i < 20; i++) game.Tick(default, default);
+        game.Tick(default, new(Aim: new(1, 0.20f), Fire: true));
+        for (int i = 0; i < 28; i++) game.Tick(default, default);
+        var skim = Assert.Single(game.Shots, shot => shot.Wrapped && shot.Bounces == 1 && shot.Velocity.Y > -300);
+        Assert.Equal(skim.Weapon.Speed, skim.Velocity.Length(), 2);
+        Assert.Equal(skim.Weapon.Damage + 1, skim.Damage);
+    }
+
+    [Theory]
+    [InlineData(Loadout.FurnaceOnly)]
+    [InlineData(Loadout.HookOnly)]
+    public void SurgeExtendsCloseWeaponsJustAcrossTheRunwayGap(Loadout loadout)
+    {
+        arena.SelectMap(5);
+        foreach (bool powered in new[] { false, true })
+        {
+            var game = Start(new GameSettings { [Dial.Loadout] = (int)loadout, [Dial.PowerRate] = powered ? 9 : 0 });
+            for (int i = 0; i < 101; i++) game.Tick(new(Move: i < 73 ? -1 : 0), new(Move: 1));
+            for (int i = 0; i < 20; i++) game.Tick(default, default);
+            game.Tick(default, new(Fire: true));
+            var shot = Assert.Single(game.Shots);
+            for (int i = 0; i < 120 && game.Shots.Count > 0; i++) game.Tick(default, default);
+            Assert.True(shot.Wrapped);
+            Assert.Equal(powered ? 2 : 4, game.One.Health);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, 4)]
+    [InlineData(true, 1)]
+    public void SurgeLetsTheHoundTurnUnderTheOverhangAfterTheSameBlindLead(bool powered, int hearts)
+    {
+        arena.SelectMap(5);
+        var game = Start(new GameSettings
+        {
+            [Dial.Loadout] = (int)Loadout.HoundOnly, [Dial.PowerRate] = powered ? 9 : 0
+        });
+        for (int i = 0; i < 101; i++) game.Tick(default, new(Move: 1));
+        for (int i = 0; i < 20; i++) game.Tick(default, default);
+        game.Tick(default, new(Aim: new(1, -0.85f), Fire: true));
+        var hound = Assert.Single(game.Shots);
+        var lead = hound.Velocity;
+        for (int i = 0; i < 14; i++) game.Tick(default, default);
+        Assert.Equal(lead, hound.Velocity);
+        for (int i = 0; i < 190 && game.Shots.Count > 0; i++) game.Tick(default, default);
+        Assert.Equal(hearts, game.One.Health);
+    }
+
+    [Fact]
+    public void ReturningAHoundAfterSurgeExpiresKeepsThePoweredShotAndChangesItsOwner()
+    {
+        arena.SelectMap(5);
+        var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.HoundOnly, [Dial.PowerTime] = 1 });
+        for (int i = 0; i < 101; i++) game.Tick(default, new(Move: 1));
+        for (int i = 0; i < 20; i++) game.Tick(default, default);
+        game.Tick(default, new(Aim: new(1, -0.85f), Fire: true));
+        var hound = Assert.Single(game.Shots);
+        Assert.True(hound.Powered);
+        Assert.Same(game.Two, hound.Owner);
+        for (int i = 0; i < 104; i++) game.Tick(default, default);
+        Assert.True(hound.Wrapped);
+        float age = hound.Age;
+        game.Tick(new(Dash: true), default);
+        Assert.Null(game.Two.Power);
+        Assert.False(hound.Returned);
+        for (int i = 0; i < 10 && !hound.Returned; i++) game.Tick(default, default);
+        Assert.Same(hound, Assert.Single(game.Shots));
+        Assert.Same(game.One, hound.Owner);
+        Assert.True(hound.Returned && hound.Powered && hound.Age > age);
+        for (int i = 0; i < 120 && game.Shots.Count > 0; i++) game.Tick(default, default);
+        Assert.Equal(4, game.One.Health);
+        Assert.Equal(1, game.Two.Health);
+    }
+
+    [Theory]
+    [InlineData(Loadout.DrillOnly, 60)]
+    [InlineData(Loadout.FuseOnly, 100)]
+    public void AChargedHeavyShotOpensAnExtraCellButCannotRemoveSteel(Loadout loadout, int edge)
+    {
+        arena.SelectMap(5);
+        foreach (bool powered in new[] { false, true })
+        {
+            var game = Start(new GameSettings
+            {
+                [Dial.Loadout] = (int)loadout, [Dial.PowerRate] = powered ? 9 : 0, [Dial.WardRate] = 0
+            });
+            for (int i = 0; i < 101; i++) game.Tick(default, new(Move: 1));
+            for (int i = 0; i < 20; i++) game.Tick(default, default);
+            for (int i = 0; i < 101; i++) game.Tick(default, new(Move: -1));
+            for (int i = 0; i < 20; i++) game.Tick(default, default);
+            var lip = game.Two.Position + new Vector2(edge, 31);
+            Assert.True(arena.Contact(lip, 1, false, out _));
+            var down = new Controls(Aim: Vector2.UnitY, Fire: true);
+            game.Tick(default, down);
+            for (int i = 0; i < 64; i++) game.Tick(default, default);
+            Assert.Equal(!powered, arena.Contact(lip, 1, false, out _));
+            for (int i = 0; i < 110; i++) game.Tick(default, default);
+            Assert.True(game.Two.Grounded && game.Two.Position.Y < -300);
+            Assert.Equal(powered, game.Two.Power == Pickup.Surge);
+            var catchPoint = game.Two.Position;
+            game.Tick(default, down);
+            for (int i = 0; i < 90; i++) game.Tick(default, default);
+            Assert.Equal(catchPoint, game.Two.Position);
+        }
     }
 
     [Theory]

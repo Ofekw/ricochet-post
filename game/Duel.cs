@@ -24,8 +24,24 @@ public sealed class Shot
     public bool Armed { get; internal set; }
     public bool Fragment { get; }
     public bool Recalling { get; internal set; }
-    public int Damage => Weapon.Damage + (Recalling || Returned && Weapon == Sheets.Weapon.Hook ? 1 : 0);
+    public bool Powered { get; private set; }
+    public int BankLimit => Weapon.Bounces + (Powered && Weapon.Id is
+        nameof(Sheets.Weapon.Blaster) or nameof(Sheets.Weapon.Bouncer) or nameof(Sheets.Weapon.Fork)
+        or nameof(Sheets.Weapon.Rime) or nameof(Sheets.Weapon.Spray) or nameof(Sheets.Weapon.Pin) ? 1 : 0);
+    public int Damage
+    {
+        get
+        {
+            int damage = Weapon.Damage;
+            if (Recalling || Returned && Weapon == Sheets.Weapon.Hook) damage++;
+            if (Powered && damage < 3 && (Wrapped || Bounces > 0 || Returned)) damage++;
+            return damage;
+        }
+    }
     internal int Digs { get; set; }
+    // Surge widens the hole without changing the Fuse damage radius.
+    internal float DigRadius => Weapon.Crater +
+        (Powered && (Weapon == Sheets.Weapon.Drill || Weapon == Sheets.Weapon.Fuse) ? TerrainGrid.Cell : 0);
 
     internal static float StartOffset(WeaponRow weapon) => Motion.Arena.Radius - weapon.Radius;
 
@@ -35,6 +51,7 @@ public sealed class Shot
         Weapon = weapon;
         var direction = angle == 0 ? owner.Aim : Vector2.Transform(owner.Aim, Matrix3x2.CreateRotation(angle));
         Velocity = direction * weapon.Speed;
+        if (owner.Power == Pickup.Surge) PowerUp();
         MoveTo(owner.Muzzle + direction * StartOffset(weapon));
     }
 
@@ -43,6 +60,7 @@ public sealed class Shot
         Owner = shell.Owner;
         Weapon = shell.Weapon with { Damage = 1, Radius = 4, Speed = 860, Lifetime = 0.5f, Crater = 16 };
         Fragment = true;
+        Powered = shell.Powered;
         Returned = shell.Returned;
         Wrapped = shell.Wrapped;
         Position = shell.Position;
@@ -55,6 +73,13 @@ public sealed class Shot
         Wrapped |= Position != next;
     }
 
+    internal void PowerUp()
+    {
+        if (Powered) return;
+        Powered = true;
+        if (Weapon == Sheets.Weapon.Hook || Weapon == Sheets.Weapon.Furnace) Velocity *= 1.3f;
+    }
+
     internal void Guide(Vector2 target)
     {
         // The opening lead and the final coast are ballistic. Cut behind the nose to break pursuit.
@@ -63,7 +88,7 @@ public sealed class Shot
         float ahead = Vector2.Dot(Velocity, gap);
         if (ahead <= 0) return;
         float side = Velocity.X * gap.Y - Velocity.Y * gap.X;
-        float limit = 2.5f * Duel.Step;
+        float limit = (Powered ? 3.25f : 2.5f) * Duel.Step;
         float turn = Math.Clamp(MathF.Atan2(side, ahead), -limit, limit);
         Velocity = Vector2.Transform(Velocity, Matrix3x2.CreateRotation(turn));
     }
@@ -177,7 +202,7 @@ public sealed class Player(SeatRow seat)
         }
         else if (item == Pickup.Patch) Health = Math.Min(round.Hearts, Health + 2);
         else if (item.Rounds > 0) Reload(Weapon.All.First(weapon => weapon.Id == item.Id), item.Rounds);
-        else if (item.Id is nameof(Pickup.Relay) or nameof(Pickup.Rush) or nameof(Pickup.Vest)
+        else if (item.Id is nameof(Pickup.Relay) or nameof(Pickup.Rush) or nameof(Pickup.Surge) or nameof(Pickup.Vest)
             or nameof(Pickup.Veil) or nameof(Pickup.Tide) or nameof(Pickup.Ember) or nameof(Pickup.Arc)) SetPower(item);
         else throw new InvalidOperationException($"No reward defined for {item.Id}.");
         if (item != Pickup.Ammo) claimed.Add(item.Station);
@@ -337,6 +362,7 @@ public sealed class Player(SeatRow seat)
         else return false;
         shot.Returned = true;
         shot.Owner = this;
+        if (Power == Pickup.Surge) shot.PowerUp();
         if (shot.Weapon == Weapon.Hook)
         {
             shot.Recalling = false;
@@ -718,11 +744,13 @@ public sealed class Duel(Arena arena)
         Impact?.Invoke(shot.Position, target.Seat, ImpactKind.Hit);
     }
 
-    private void Split(Shot shell, Vector2 direction, float spread)
+    private void Split(Shot shell, Vector2 direction, float halfArc)
     {
         // Appending during the reverse traversal gives all shards their first move together next tick.
         float angle = MathF.Atan2(direction.Y, direction.X);
-        for (int i = -2; i <= 2; i++)
+        int pairs = shell.Powered ? 3 : 2;
+        float spread = halfArc / pairs;
+        for (int i = -pairs; i <= pairs; i++)
         {
             var (y, x) = MathF.SinCos(angle + i * spread);
             shots.Add(new(shell, new Vector2(x, y)));
@@ -740,7 +768,7 @@ public sealed class Duel(Arena arena)
             var gap = Arena.Delta(shot.Position, target.Position);
             if (gap.Length() <= weapon.Radius + Motion.Arena.Radius && Return(shot, target)) return true;
             if (shot.Age < Shot.FuseDelay) return true;
-            arena.Ground.Dig(shot.Position, weapon.Crater);
+            arena.Ground.Dig(shot.Position, shot.DigRadius);
             Impact?.Invoke(shot.Position, shot.Owner.Seat, ImpactKind.Chip);
             PlayCue?.Invoke(Cue.Chip);
             if (gap.Length() <= weapon.Crater + Motion.Arena.Radius && !arena.Ground.CrossesSteel(shot.Position, gap, 0))
@@ -750,7 +778,7 @@ public sealed class Duel(Arena arena)
         bool cluster = weapon == Weapon.Cluster && !shot.Fragment;
         if (cluster && (shot.Age >= weapon.Lifetime || !holdingFire && shot.Age >= 0.18f))
         {
-            Split(shot, shot.Velocity, 0.34f);
+            Split(shot, shot.Velocity, 0.68f);
             return false;
         }
         if (shot.Age >= weapon.Lifetime) return false;
@@ -770,20 +798,21 @@ public sealed class Duel(Arena arena)
                     return true;
                 }
                 var surface = shot.Position + hit.Normal * (hit.Depth - weapon.Radius);
-                if (weapon.Crater > 0) arena.Ground.Dig(surface, weapon.Crater);
-                bool bank = !shot.Recalling && shot.Bounces < weapon.Bounces && Vector2.Dot(shot.Velocity, hit.Normal) < 0;
+                if (weapon.Crater > 0) arena.Ground.Dig(surface, shot.DigRadius);
+                bool canBank = !shot.Recalling && shot.Bounces < shot.BankLimit;
+                bool bank = canBank && Vector2.Dot(shot.Velocity, hit.Normal) < 0;
                 Impact?.Invoke(Arena.Wrap(surface), shot.Owner.Seat, bank ? ImpactKind.Bank : ImpactKind.Chip);
                 PlayCue?.Invoke(Cue.Chip);
                 if (cluster)
                 {
                     shot.MoveTo(shot.Position + hit.Normal * hit.Depth);
-                    Split(shot, hit.Normal, 0.62f);
+                    Split(shot, hit.Normal, 1.24f);
                     return false;
                 }
                 // Only follow the hole if the dig actually cleared it. Steel and intact cover stop the drill.
                 if (weapon == Weapon.Drill && shot.Digs++ < 3 && !arena.Contact(shot.Position, weapon.Radius, true, out _))
                     continue;
-                if (shot.Recalling || shot.Bounces >= weapon.Bounces) return false;
+                if (!canBank) return false;
                 shot.MoveTo(shot.Position + hit.Normal * (hit.Depth + 0.01f));
                 if (bank)
                 {
@@ -791,7 +820,8 @@ public sealed class Duel(Arena arena)
                     if (weapon == Weapon.Hook) Recall(shot);
                     else
                     {
-                        shot.Velocity = Vector2.Reflect(shot.Velocity, hit.Normal) * weapon.Restitution;
+                        float carry = shot.Powered ? 1 : weapon.Restitution;
+                        shot.Velocity = Vector2.Reflect(shot.Velocity, hit.Normal) * carry;
                         PlaySample?.Invoke(weapon.Sound);
                     }
                 }

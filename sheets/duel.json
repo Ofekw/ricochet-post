@@ -54,6 +54,7 @@
     "Patch": { "Name": "PATCH", "Icon": "Water", "Station": "Power", "Size": 1.15, "Rounds": 0 },
     "Vest": { "Name": "VEST", "Icon": "Ammo", "Station": "Power", "Size": 2.5, "Rounds": 0 },
     "Veil": { "Name": "VEIL", "Icon": "Bubble", "Station": "Power", "Size": 2.6, "Rounds": 0 },
+    "Surge": { "Name": "SURGE", "Icon": "Bolt", "Station": "Power", "Size": 3, "Rounds": 0 },
     "Tide": { "Name": "TIDE", "Icon": "Water", "Station": "Ward", "Size": 1.15, "Rounds": 0 },
     "Ember": { "Name": "EMBER", "Icon": "Ball", "Station": "Ward", "Size": 2.6, "Rounds": 0 },
     "Arc": { "Name": "ARC", "Icon": "Bolt", "Station": "Ward", "Size": 3, "Rounds": 0 }

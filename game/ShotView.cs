@@ -191,6 +191,16 @@ internal sealed partial class MatchView
             foreach (var p in Copies(at, length + 12, copies))
             {
                 var tail = p - axis * length;
+                if (shot.Powered)
+                {
+                    // Split the existing wake, not the head: even a seven-shard fan stays countable.
+                    var fold = Vector2.Lerp(tail, p, 0.45f);
+                    DrawTriangle(tail + side * 19, p, fold, Ink);
+                    DrawTriangle(tail - side * 19, fold, p, Ink);
+                    var seam = Vector2.Lerp(tail, p, 0.34f);
+                    DrawTriangle(tail + side * 14, p, seam, Bonus);
+                    DrawTriangle(tail - side * 14, seam, p, Bonus);
+                }
                 DrawTriangle(tail - axis * 8, p + side * 11, p - side * 11, Ink);
                 if (shot.Returned)
                     DrawTriangle(tail - axis * 5, p + side * 10, p - side * 10, Gold);
@@ -323,7 +333,7 @@ internal sealed partial class MatchView
                 }
                 break;
             case nameof(Weapon.Fuse):
-                if (shot.Armed) Planted(at, tint, shot.Age);
+                if (shot.Armed) Planted(at, tint, shot.Age, shot.Powered ? Bonus : Paper);
                 else Charge(at, tint, light);
                 break;
             case nameof(Weapon.Cluster) when shot.Fragment:
@@ -342,7 +352,7 @@ internal sealed partial class MatchView
                 DrawLineEx(at - axis * 24, at + axis * 8, 6, tint);
                 DrawTriangle(at + axis * 30, at + axis * 2 - side * 14, at + axis * 2 + side * 14, Ink);
                 DrawTriangle(at + axis * 22, at + axis * 5 - side * 8, at + axis * 5 + side * 8, light);
-                for (int i = 0; i < shot.Weapon.Damage; i++)
+                for (int i = 0; i < shot.Damage; i++)
                     PinBar(at - axis * (3 + 11 * i), side * 12, tint);
                 break;
             case nameof(Weapon.Hook):
@@ -410,7 +420,7 @@ internal sealed partial class MatchView
         DrawCircleV(at - new Vector2(3, 3), 4, light);
     }
 
-    private static void Planted(Vector2 at, Color tint, float age)
+    private static void Planted(Vector2 at, Color tint, float age, Color mark)
     {
         float left = Math.Clamp(1 - age / Shot.FuseDelay, 0, 1);
         float end = -90 + 360 * left;
@@ -421,8 +431,8 @@ internal sealed partial class MatchView
         DrawCircleV(at, 16, Ink);
         DrawCircleV(at, 14, tint);
         DrawCircleV(at, 11, Ink);
-        DrawLineEx(at - Vector2.UnitY * 9, at + Vector2.UnitY, 6, Paper);
-        DrawCircleV(at + Vector2.UnitY * 6, 3, Paper);
+        DrawLineEx(at - Vector2.UnitY * 9, at + Vector2.UnitY, 6, mark);
+        DrawCircleV(at + Vector2.UnitY * 6, 3, mark);
     }
 
     private static void Detonate(Vector2 at, Color tint, float radius, float t)
