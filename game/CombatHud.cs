@@ -185,9 +185,12 @@ internal sealed partial class MatchView
         var tint = GetColor(player.Seat.Tint);
         int hearts = game.Round.Hearts;
         int columns = Math.Min(hearts, 6);
-        int pitch = hearts > 6 ? 32 : 40;
+        // Leave the roof passage arrows clear even with lives and a full magazine.
+        int pitch = hearts > 6 || (hearts == 6 && game.Round.Lives > 1) ? 32 : 40;
         int end = 96 + columns * pitch;
-        int width = end + (game.Round.Lives > 1 ? 62 : 0);
+        int stock = end + (game.Round.Lives > 1 ? 62 : 0);
+        bool equipped = player.Health > 0;
+        int width = stock + (equipped ? 88 : 0);
         Strip(direction > 0 ? -16 : Size.Width - width, 0, width + 16, 76, 16 * direction, Ink);
         SeatStamp(player, X(48), 38);
         for (int i = 0; i < hearts; i++)
@@ -195,8 +198,8 @@ internal sealed partial class MatchView
             int x = X(84 + pitch / 2 + i % columns * pitch);
             int y = hearts > 6 ? 21 + i / columns * 33 : 38;
             bool patched = i < player.Health && i >= player.Health - restored;
-            Heart(x, y, hearts > 6 ? 4 : 5, patched ? Bonus : i < player.Health ? tint : Fade(Paper, 0.2f));
-            if (patched) PickupGlyph(Pickup.Patch.Id, new(x, y - 2), hearts > 6 ? 8 : 10, Ink);
+            Heart(x, y, pitch / 8, patched ? Bonus : i < player.Health ? tint : Fade(Paper, 0.2f));
+            if (patched) PickupGlyph(Pickup.Patch.Id, new(x, y - 2), pitch / 4, Ink);
         }
         if (game.Round.Lives > 1)
         {
@@ -204,10 +207,22 @@ internal sealed partial class MatchView
             stage.Sprite(frame, new(X(end + 7), 38), 45f / frame.Height, direction < 0, centered: true);
             Text($"x{player.Lives}", X(end + 38), 38, 26, Paper);
         }
-        if (player.Ammo > 0)
-            Text($"{player.CurrentWeapon.Name} x{player.Ammo}", X(166), 100, 26, Bonus);
-        else if (game.Round.Arsenal != (int)Loadout.Mixed)
-            Text($"{player.CurrentWeapon.Name} ONLY", X(166), 100, 26, Bonus);
+        if (!equipped) return;
+        var weapon = player.CurrentWeapon.Id;
+        // The Blaster points right on both seats. Keep its tip clear of the left seat's loop.
+        int inset = direction > 0 && weapon == nameof(Weapon.Blaster) ? 13 : 20;
+        PickupGlyph(weapon, new(X(stock + inset), 38), 21, Bonus);
+        int count = X(stock + 62);
+        if (player.Ammo > 0) Text($"{player.Ammo}", count, 37, 38, Paper, true);
+        else Unlimited(new(count, 38));
+    }
+
+    private static void Unlimited(Vector2 at)
+    {
+        DrawRing(at - Vector2.UnitX * 12, 5, 12, 45, 315, 20, Paper);
+        DrawRing(at + Vector2.UnitX * 12, 5, 12, 225, 495, 20, Paper);
+        DrawLineEx(at - new Vector2(6, 6), at + new Vector2(6, 6), 7, Paper);
+        DrawLineEx(at - new Vector2(6, -6), at + new Vector2(6, -6), 7, Paper);
     }
 
     private static void Heart(int x, int y, int unit, Color tint)

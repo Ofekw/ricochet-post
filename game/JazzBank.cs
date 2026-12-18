@@ -155,23 +155,9 @@ public sealed class JazzBank
         int length = Int(record, 68), rate = Int(record, 80);
         Require(length > 0 && length <= record.Length - 88 && length <= Int(record, 0) - 88 &&
             rate is >= 4000 and <= 96000, "sample data");
-        using var stream = new MemoryStream();
-        using var wave = new BinaryWriter(stream);
-        wave.Write("RIFF"u8);
-        wave.Write(36 + length + (length & 1));
-        wave.Write("WAVEfmt "u8);
-        wave.Write(16);
-        wave.Write((short)1);
-        wave.Write((short)1);
-        wave.Write(rate);
-        wave.Write(rate);
-        wave.Write((short)1);
-        wave.Write((short)8);
-        wave.Write("data"u8);
-        wave.Write(length);
         // JJ2 stores signed 8-bit PCM; WAV uses unsigned samples.
-        foreach (byte value in record.Slice(84, length)) wave.Write((byte)(value ^ 128));
-        if ((length & 1) != 0) wave.Write((byte)0);
-        return stream.ToArray();
+        var pcm = record.Slice(84, length).ToArray();
+        for (int i = 0; i < pcm.Length; i++) pcm[i] ^= 128;
+        return MonoWave.Encode(rate, pcm);
     }
 }

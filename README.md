@@ -34,6 +34,8 @@ Follow the gold gates to run out one side or fall through the bottom and come ba
 
 Match the tag above your fighter to the hearts in the top corner. A cracked heart beside the tag marks a hit. In a multi-life match, the portrait beside the hearts counts remaining lives. The number under the flag between the scores is the target. Shot trails follow the shooter's color. Watch for matching marks at both edges when a shot crosses. A gold U-turn arrow flashes on the tag of the fighter who sent a shot back and points in its new direction.
 
+The weapon mark beside your hearts shows what you'll fire next. A number counts shots left; the sideways eight means unlimited shots. Spend your last round in Mixed and the mark switches to the Blaster. It disappears while you're knocked out.
+
 By default, each fighter starts with four health and one life. A Blaster hit costs one. Grab the upper ammo pack for six Bouncers that bank off terrain and hit for two, or drop down the middle for a 3.5-second shield. Leave the shield pickup before trying to collect it again.
 
 In Mixed, the left steel runway offers a limited weapon. The map seed sets the first pack shown in the preview. The pack changes each point and refill unless you choose a fixed **Left weapon** in **Runway drops**. Leave the crate and return to collect again. Picking up another weapon replaces the loaded one.
@@ -53,9 +55,9 @@ A Fuse charge plants on contact and the ring counts down for 0.45 seconds. Dash 
 
 Hold fire to lob a Cluster and release to split it into five shards. If you dash into the lob, keep fire held to take over the split. Let go to send the shards back. A lob that hits terrain splits on impact.
 
-Hold fire to charge a Pin. The sight snaps shut when aim locks. Release before the lock for a one-heart hit or after it for two. At full charge the Pin fires automatically for three. Dash to cancel without spending a shot. A returned Pin keeps its strength.
+Hold fire to charge a Pin. The sight snaps shut with a double click when aim locks. Release before the lock for a one-heart hit or after it for two. At full charge the Pin fires automatically for three. Dash to cancel without spending a shot. A returned Pin keeps its strength.
 
-A Hook retraces its path after 0.36 seconds or as soon as it strikes terrain. A second barb marks the trip back. It costs one heart going out and two coming back. Catch your own Hook to recover a round and fire sooner, or dash into an enemy Hook to steal it.
+A Hook retraces its path after 0.36 seconds or as soon as it strikes terrain. Follow the point for its direction. A short reeling sound and a second barb mark the trip back. It costs one heart going out and two coming back. Catch your own Hook to recover a round and fire sooner, or dash into an enemy Hook to steal it.
 
 The right runway cycles through powers. Set **Right power-up** in **Runway drops** to practice one. The ring beside your tag counts down the five seconds left on a timed power. Taking another timed power or the shield replaces it.
 

@@ -367,7 +367,7 @@ internal sealed partial class MatchView
     private static void Grapnel(Vector2 at, Vector2 axis, Vector2 side, Color tint, Color light, bool recalling)
     {
         float angle = MathF.Atan2(axis.Y, axis.X) * 180 / MathF.PI;
-        var bend = at - axis * 3;
+        var bend = at - axis * 7;
         float start = angle - (recalling ? 123 : 12);
         DrawLineEx(at - axis * 20, at + axis * 14, 14, Ink);
         DrawRing(bend, 8, 23, start, angle + 123, 20, Ink);
@@ -375,12 +375,12 @@ internal sealed partial class MatchView
         DrawRing(bend, 12, 19, start, angle + 123, 20, tint);
         for (int d = 1; d >= (recalling ? -1 : 1); d -= 2)
         {
-            var barb = bend - axis * 9 + side * (15 * d);
+            var barb = at - axis * 12 + side * (15 * d);
             DrawTriangle(barb - axis * 11, barb + axis * 4 + side * 9, barb + axis * 4 - side * 9, Ink);
             DrawTriangle(barb - axis * 7, barb + axis * 3 + side * 5, barb + axis * 3 - side * 5, tint);
         }
-        DrawTriangle(at + axis * 27, at + axis * 7 - side * 11, at + axis * 7 + side * 11, Ink);
-        DrawTriangle(at + axis * 20, at + axis * 10 - side * 6, at + axis * 10 + side * 6, light);
+        DrawTriangle(at + axis * 27, at - axis * 2 - side * 17, at - axis * 2 + side * 17, Ink);
+        DrawTriangle(at + axis * 20, at + axis - side * 10, at + axis + side * 10, light);
     }
 
     private static void Crystal(Vector2 at, Vector2 point, Vector2 facet, Color tint, Color light)

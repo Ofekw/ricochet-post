@@ -5,6 +5,7 @@ namespace RicochetPost;
 
 public enum Phase { Select, Countdown, Fight, Respawn, Point, Won }
 public enum ImpactKind { Chip, Bank, Block, Hit, Return, Collect, AirJump, Wrap }
+public enum WeaponCue { PinLock, HookRecall }
 internal enum HitResult { Damage, Block, Flare }
 
 public readonly record struct Controls(float Move = 0, Vector2 Aim = default, bool Jump = false,
@@ -265,7 +266,7 @@ public sealed class Player(SeatRow seat)
         Previous = default;
     }
 
-    internal Shot? Fire(Controls input, Vector2? autoTarget, Arena arena)
+    internal Shot? Fire(Controls input, Vector2? autoTarget, Arena arena, Action<WeaponCue>? playCue)
     {
         Shield = Math.Max(0, Shield - Duel.Step);
         HitTime = Math.Max(0, HitTime - Duel.Step);
@@ -279,8 +280,9 @@ public sealed class Player(SeatRow seat)
             return null;
         }
         var weapon = CurrentWeapon;
+        bool tracking = Charge < PinLock;
         // Mouse release also drops the aim vector. Fire along the last sight line, not a new auto-aim.
-        if (Charge == 0 || input.Fire && Charge < PinLock)
+        if (Charge == 0 || input.Fire && tracking)
         {
             var direction = input.Aim;
             if (direction == Vector2.Zero && autoTarget is { } target)
@@ -295,6 +297,7 @@ public sealed class Player(SeatRow seat)
             {
                 Charge += Duel.Step / 0.6f;
                 Flash = Screen.Shared.Flash * Charge;
+                if (tracking && Charge >= PinLock) playCue?.Invoke(WeaponCue.PinLock);
                 if (Charge < 1) return null;
             }
             else weapon = Charge < PinLock
@@ -503,6 +506,7 @@ public sealed class Duel(Arena arena)
     }
     public event Action<CueRow>? PlayCue;
     public event Action<SampleRow>? PlaySample;
+    public event Action<WeaponCue>? PlayWeaponCue;
     public event Action<Vector2, SeatRow, ImpactKind>? Impact;
 
     public void Configure(GameSettings settings, CpuRow? opponent = null, FighterRow? cpuFighter = null)
@@ -593,8 +597,8 @@ public sealed class Duel(Arena arena)
             Vector2? targetForOne = Two.Concealed ? null : Two.Muzzle;
             Vector2? targetForTwo = One.Concealed ? null : One.Muzzle;
             if (cpu != null && targetForTwo == null) second = second with { Aim = default };
-            Launch(One.Fire(first, targetForOne, arena));
-            Launch(Two.Fire(second, targetForTwo, arena));
+            Launch(One.Fire(first, targetForOne, arena, PlayWeaponCue));
+            Launch(Two.Fire(second, targetForTwo, arena, PlayWeaponCue));
             for (int i = shots.Count - 1; i >= 0; i--)
             {
                 var shot = shots[i];
@@ -718,7 +722,7 @@ public sealed class Duel(Arena arena)
     {
         hook.Recalling = true;
         hook.Velocity = -hook.Velocity;
-        PlaySample?.Invoke(hook.Weapon.Sound);
+        PlayWeaponCue?.Invoke(WeaponCue.HookRecall);
     }
 
     private bool Return(Shot shot, Player target)

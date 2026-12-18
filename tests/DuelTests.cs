@@ -1287,13 +1287,20 @@ public class DuelTests
     public void PinLocksTheSightLineBeforeFiringAndCanBeReturnedAtFullStrength()
     {
         var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.PinOnly });
+        var cues = new List<WeaponCue>();
+        game.PlayWeaponCue += cues.Add;
         var hold = new Controls(Aim: Vector2.UnitX, Fire: true);
-        for (int i = 0; i < 54; i++) game.Tick(hold, default);
+        for (int i = 0; i < 54; i++)
+        {
+            game.Tick(hold, default);
+            Assert.Equal(game.One.Charge >= Player.PinLock ? 1 : 0, cues.Count);
+        }
         Assert.Empty(game.Shots);
         Assert.True(game.One.Flash > 0);
         for (int i = 0; i < 30 && game.Shots.Count == 0; i++)
             game.Tick(new(Aim: -Vector2.UnitY, Fire: true), default);
         var pin = Assert.Single(game.Shots);
+        Assert.Equal(WeaponCue.PinLock, Assert.Single(cues));
         Assert.Equal(0, pin.Velocity.Y);
         for (int i = 0; i < 65 && Arena.Delta(pin.Position, game.Two.Position).Length() > 110; i++)
             game.Tick(default, default);
@@ -1302,6 +1309,21 @@ public class DuelTests
         Assert.True(pin.Returned);
         Assert.Equal(game.Round.Hearts - 3, game.One.Health);
         Assert.Equal(game.Round.Hearts, game.Two.Health);
+    }
+
+    [Fact]
+    public void ReleasingOrDashingJustShortOfPinLockMakesNoLockSound()
+    {
+        var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.PinOnly });
+        var cues = new List<WeaponCue>();
+        game.PlayWeaponCue += cues.Add;
+        var hold = new Controls(Fire: true);
+        for (int i = 0; i < 46; i++) game.Tick(hold, hold);
+        game.Tick(default, hold with { Dash = true });
+        Assert.Same(game.One, Assert.Single(game.Shots).Owner);
+        Assert.True(game.Two.Dashing);
+        Assert.Equal(0, game.Two.Charge);
+        Assert.Empty(cues);
     }
 
     [Theory]
@@ -1368,13 +1390,20 @@ public class DuelTests
         var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.HookOnly });
         for (int i = 0; i < 101; i++) game.Tick(new(Move: -1), default);
         for (int i = 0; i < 20; i++) game.Tick(default, default);
+        var samples = new List<SampleRow>();
+        game.PlaySample += samples.Add;
+        var cues = new List<WeaponCue>();
+        game.PlayWeaponCue += cues.Add;
         var cast = new Controls(Aim: new(-1, 0.18f), Fire: true);
         game.Tick(cast, default);
         var hook = Assert.Single(game.Shots);
+        Assert.Empty(cues);
         for (int i = 0; i < 24 && hook.Bounces == 0; i++) game.Tick(default, default);
         Assert.True(hook.Recalling && hook.Velocity.X > 0 && hook.Velocity.Y < 0);
+        Assert.Equal(WeaponCue.HookRecall, Assert.Single(cues));
         for (int i = 0; i < 30 && game.Shots.Count > 0; i++) game.Tick(default, default);
         Assert.Empty(game.Shots);
+        Assert.Equal(Weapon.Hook.Sound, Assert.Single(samples));
         Assert.Equal(0, game.One.Ammo);
         for (int i = 0; i < 68; i++) game.Tick(default, default);
         game.Tick(cast, default);
@@ -1388,16 +1417,23 @@ public class DuelTests
     {
         arena.SelectMap(3);
         var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.HookOnly, [Dial.PowerRate] = 0 });
+        var cues = new List<WeaponCue>();
+        game.PlayWeaponCue += cues.Add;
         for (int i = 0; i < 104; i++) game.Tick(new(Move: -1), new(Move: 1));
         for (int i = 0; i < 18; i++) game.Tick(default, default);
         for (int i = 0; i < 12; i++) game.Tick(default, new(Jump: i == 0));
         game.Tick(new(Aim: -Vector2.UnitX, Fire: true), default);
         var hook = Assert.Single(game.Shots);
-        for (int i = 1; i < 55; i++) game.Tick(default, new(Move: i > 32 ? 1 : 0));
+        for (int i = 1; i < 55; i++)
+        {
+            game.Tick(default, new(Move: i > 32 ? 1 : 0));
+            Assert.Equal(hook.Recalling ? 1 : 0, cues.Count);
+        }
         Assert.True(hook.Recalling && hook.Wrapped);
         Assert.Equal(game.Round.Hearts, game.Two.Health);
         game.Tick(default, new(Move: steal ? -1 : 1, Dash: steal));
         game.Tick(default, default);
+        Assert.Equal(WeaponCue.HookRecall, Assert.Single(cues));
         Assert.Equal(steal ? game.Round.Hearts : game.Round.Hearts - 2, game.Two.Health);
         if (!steal) return;
         Assert.Same(hook, Assert.Single(game.Shots));

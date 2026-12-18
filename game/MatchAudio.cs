@@ -8,6 +8,7 @@ internal sealed class MatchAudio : IDisposable
 {
     private readonly Dictionary<CueRow, Sound> cues = [];
     private readonly Dictionary<SampleRow, Sound> samples = [];
+    private readonly Dictionary<WeaponCue, Sound> weaponCues = [];
     public bool Available { get; }
     public bool Muted
     {
@@ -36,19 +37,25 @@ internal sealed class MatchAudio : IDisposable
             cues.Add(cue, sound);
         }
         foreach (var sample in Sample.All)
-        {
-            var wave = LoadWaveFromMemory(".wav", bank.Wave(sample));
-            if (!IsWaveValid(wave)) throw new InvalidDataException($"Cannot decode {sample.Id}.");
-            var sound = LoadSoundFromWave(wave);
-            UnloadWave(wave);
-            if (!IsSoundValid(sound)) throw new InvalidDataException($"Cannot play {sample.Id}.");
-            SetSoundVolume(sound, sample.Volume);
-            samples.Add(sample, sound);
-        }
+            samples.Add(sample, Decode(sample.Id, bank.Wave(sample), sample.Volume));
+        foreach (var cue in Enum.GetValues<WeaponCue>())
+            weaponCues.Add(cue, Decode(cue.ToString(), MonoWave.Synthesize(cue), 0.32f));
         void Play(CueRow cue) { if (!Muted) PlaySound(cues[cue]); }
         menu.Click += () => Play(Cue.Change);
         menu.Match.PlayCue += Play;
         menu.Match.PlaySample += sample => { if (!Muted) PlaySound(samples[sample]); };
+        menu.Match.PlayWeaponCue += cue => { if (!Muted) PlaySound(weaponCues[cue]); };
+    }
+
+    private static Sound Decode(string id, byte[] data, float volume)
+    {
+        var wave = LoadWaveFromMemory(".wav", data);
+        if (!IsWaveValid(wave)) throw new InvalidDataException($"Cannot decode {id}.");
+        var sound = LoadSoundFromWave(wave);
+        UnloadWave(wave);
+        if (!IsSoundValid(sound)) throw new InvalidDataException($"Cannot play {id}.");
+        SetSoundVolume(sound, volume);
+        return sound;
     }
 
     public void Dispose()
@@ -56,6 +63,7 @@ internal sealed class MatchAudio : IDisposable
         if (!Available) return;
         foreach (var sound in cues.Values) UnloadSound(sound);
         foreach (var sound in samples.Values) UnloadSound(sound);
+        foreach (var sound in weaponCues.Values) UnloadSound(sound);
         CloseAudioDevice();
     }
 }
