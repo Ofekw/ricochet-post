@@ -59,13 +59,20 @@ internal sealed partial class MatchView
         {
             var at = World(arena.Start(seat));
             var tint = GetColor(seat.Tint);
-            bool cpu = menu.Selected.Choice == Choice.Solo && seat == Seat.Two;
+            bool rival = seat == Seat.Two;
+            bool cpu = rival && menu.Selected.Choice == Choice.Solo;
             float x = at.X, y = at.Y - 52;
             DrawTriangle(new(x - 32, y + 26), at + new Vector2(0, 10), new(x + 32, y + 26), Ink);
-            DrawRectangleRounded(new(x - 57, y - 42, 114, 82), 0.35f, 6, Ink);
+            DrawRectangleRounded(new(x - 84, y - 42, 168, 82), 0.35f, 6, Ink);
             DrawTriangle(new(x - 26, y + 25), at, new(x + 26, y + 25), tint);
-            DrawRectangleRounded(new(x - 50, y - 35, 100, 68), 0.25f, 6, tint);
-            Line(cpu ? "CPU" : seat.Label, x, y - 1, 55, 96, Ink, true, center: true);
+            DrawRectangleRounded(new(x - 77, y - 35, 154, 68), 0.25f, 6, tint);
+            Courier(new(x - 42, y), tint, 1, cpu);
+            if (rival && !cpu && menu.Selected.Choice != Choice.Local)
+            {
+                DrawLineEx(new(x - 7, y + 23), new(x + 7, y - 23), 6, Ink);
+                Courier(new(x + 42, y), tint, 1, true);
+            }
+            else Line(cpu ? "CPU" : seat.Label, x + 30, y - 1, 55, 84, Ink, true, center: true);
         }
         foreach (var item in Pickup.All)
         {
@@ -255,7 +262,7 @@ internal sealed partial class MatchView
             MenuPage.Help => "Next tip",
             MenuPage.Rules => "Reset one",
             MenuPage.Map when menu.Selected.Choice == Choice.Seed => "Keep map",
-            MenuPage.Cpu => menu.Selected.Adjustable ? "Switch" : "Pick P1",
+            MenuPage.Cpu => menu.Selected.Adjustable ? "Switch" : "Confirm",
             _ => "Select"
         };
         string back = menu.Page switch
