@@ -113,15 +113,15 @@ public sealed class Arena
 
     public Vector2 Bonus(PickupRow pickup)
     {
-        if (pickup == Pickup.Fork || pickup == Pickup.Relay)
+        if (pickup.Station.Id is nameof(Station.Crate) or nameof(Station.Power))
         {
-            var ledge = pickup == Pickup.Fork ? Landing.WestEnd : Landing.EastEnd;
+            var ledge = pickup.Station.Id == nameof(Station.Crate) ? Landing.WestEnd : Landing.EastEnd;
             float x = ledge.X + ledge.Width * (ledge == Landing.WestEnd ? 2 : 1) / 3f;
             return Origin + new Vector2(x, ledge.Y - 32);
         }
         var point = FindSpawn(pickup.SpawnKind, 0);
         if (Seed == 0) return point;
-        return new(Rules.Duel.Stage.CenterX, pickup == Pickup.Ammo ? Origin.Y + Ground.BonusPlatform - 32 : point.Y);
+        return new(Rules.Duel.Stage.CenterX, pickup.Id == Pickup.Ammo.Id ? Origin.Y + Ground.BonusPlatform - 32 : point.Y);
     }
 
     internal Vector2 PointStart(SeatRow seat, int trades)

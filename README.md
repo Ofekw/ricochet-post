@@ -12,7 +12,7 @@ Use the arrow keys, WASD or a controller to move through the menus. Press **Ente
 
 **Arena** previews the layout, starting positions and enabled pickups. Type a seed from `0001` to `9999` to replay a generated layout, or `0000` for Arena 3. Press **R** or controller **Y** to roll a new map from the main menu, arena preview or CPU screen.
 
-**Settings** lets you change the points to win, starting lives, health, respawns, movement and dash timing. Switch between Mixed, Blaster only and Bouncer only, tune Blaster and Bouncer damage, speed and dig radius, or change when pickups appear. **Runway drops** controls Fork and Relay. Set a pickup's respawn to **Off** to remove it. In a single-weapon match, ammo is unlimited and both weapon packs disappear.
+**Settings** lets you change the points to win, starting lives, health, respawns, movement and dash timing. **Loadout** switches between Mixed and unlimited use of any one weapon. A single-weapon match hides both weapon packs. Tune Blaster and Bouncer damage, speed and dig radius, or set a pickup's respawn to **Off** to remove it.
 
 Use left and right to adjust a rule. Select it to reset just that value, or choose **Reset all rules**. Changes last until you quit. Editing rules while paused leaves the current match alone until you restart or start another one. **Sound** and **Fullscreen** change immediately: left turns them off, right turns them on.
 
@@ -32,7 +32,15 @@ Match the tag above your fighter to the hearts in the top corner. In a multi-lif
 
 By default, each fighter starts with four health and one life. A Blaster hit costs one. Grab the upper ammo pack for six Bouncers that bank off terrain and hit for two, or drop down the middle for a 3.5-second shield. Leave the shield pickup before trying to collect it again.
 
-In Mixed, run left to the outer steel runway for **Fork**. Each of its four volleys fires three shots that can bank once. Picking up another weapon replaces the loaded one. The right runway holds **Relay**: for five seconds, the dash refills twice as fast. Return a shot while Relay is active and you can dash again as soon as that dash ends.
+In Mixed, the left steel runway offers a limited weapon. The map seed sets the first pack shown in the preview. The pack changes each point and refill unless you choose a fixed **Left weapon** in **Runway drops**. Leave the crate and return to collect again. Picking up another weapon replaces the loaded one.
+
+| First pack on Cycle | Weapon | How to use it |
+|---|---|---|
+| `0000` | Fork | Fire four three-way volleys. Each shot can bank once. |
+| `0001` | Rime | Slow a runner for 0.85 seconds. Dash to break the chill. |
+| `0002` | Hound | Send a guided shot after your rival. A dash can turn it back on you. |
+
+The right runway holds **Relay**: for five seconds, the dash refills twice as fast. Return a shot while Relay is active and you can dash again as soon as that dash ends.
 
 Take your rival's last life to score. Terrain damage lasts between lives, then the arena rebuilds for the next point. A simultaneous last-life knockout scores nothing: replay on the roof, then on split steel ledges across the screen edge if you tie again. Players swap ends after each scored point, even across rematches.
 

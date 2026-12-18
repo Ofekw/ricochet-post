@@ -78,7 +78,7 @@ internal sealed partial class MatchView
         }
         foreach (var item in Pickup.All)
         {
-            if (menu.Settings.PickupFor(item).Respawn == 0) continue;
+            if (menu.Settings.PickupFor(item, arena.Seed).Respawn == 0) continue;
             var at = World(arena.Bonus(item));
             DrawCircleV(at, 31, Ink);
             DrawRing(at, 29, 33, 0, 360, 32, item == Pickup.Ammo ? Bonus : Paper);

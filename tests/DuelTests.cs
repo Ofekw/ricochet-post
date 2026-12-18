@@ -540,4 +540,54 @@ public class DuelTests
         for (int i = 0; i < 72; i++) game.Tick(default, default);
         Assert.Equal(game.One.DashCooldown, game.Two.DashCooldown);
     }
+
+    [Fact]
+    public void RimeSlowsARunnerUntilTheySpendADash()
+    {
+        var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.RimeOnly });
+        game.Tick(new(Fire: true), default);
+        for (int i = 0; i < Motion.Arena.TickHz && game.Two.Health == game.Round.Hearts; i++)
+            game.Tick(default, default);
+        Assert.True(game.Two.Health < game.Round.Hearts);
+        for (int i = 0; i < 30; i++) game.Tick(new(Move: -1), new(Move: 1));
+        Assert.InRange(game.Two.Velocity.X, 1, -game.One.Velocity.X * 0.7f);
+        game.Tick(default, new(Move: 1, Dash: true));
+        for (int i = 0; i < 25; i++) game.Tick(default, new(Move: 1));
+        Assert.Equal(Motion.Arena.Run, game.Two.Velocity.X);
+    }
+
+    [Fact]
+    public void CrateCyclesOnTheSeedClockAndCannotBeFarmedByStandingStill()
+    {
+        arena.SelectMap(1);
+        var game = Start(new GameSettings { [Dial.CrateRate] = 1 });
+        Assert.True(game.Available(Pickup.Rime));
+        Assert.False(game.Available(Pickup.Fork));
+        for (int i = 0; i < 101; i++) game.Tick(new(Move: -1), default);
+        for (int i = 0; i < 2 * Motion.Arena.TickHz; i++) game.Tick(default, default);
+        Assert.Equal(Weapon.Rime, game.One.CurrentWeapon);
+        Assert.False(game.Available(Pickup.Rime));
+        Assert.Single(Pickup.All, item => item.Station == Station.Crate && game.Available(item));
+        game.ChooseAgain();
+        Assert.Equal(0, game.One.Ammo);
+        Assert.True(game.Available(Pickup.Rime));
+    }
+
+    [Fact]
+    public void GuidedShotCanBeBentBackAtTheSenderByADash()
+    {
+        var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.HoundOnly });
+        game.Tick(new(Aim: new(1, -0.14f), Fire: true), default);
+        var shot = Assert.Single(game.Shots);
+        Assert.True(shot.Velocity.Y < 0);
+        for (int i = 0; i < 65; i++) game.Tick(default, default);
+        Assert.True(shot.Velocity.Y > 0);
+        for (int i = 0; i < 48 && Arena.Delta(shot.Position, game.Two.Position).Length() > 108; i++)
+            game.Tick(default, default);
+        game.Tick(default, new(Move: -1, Dash: true));
+        for (int i = 0; i < 2 * Motion.Arena.TickHz && game.Shots.Count > 0; i++) game.Tick(default, default);
+        Assert.Same(game.Two, shot.Owner);
+        Assert.True(game.One.Health < game.Round.Hearts);
+        Assert.Equal(game.Round.Hearts, game.Two.Health);
+    }
 }

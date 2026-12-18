@@ -86,6 +86,6 @@ internal sealed record PlaytestReplay(ReplayStep[] Steps, int Skip = 0, int Ever
     {
         player.Position.X, player.Position.Y, player.Health, player.Score,
         weapon = player.CurrentWeapon.Id, player.Ammo, player.Shield, power = player.Power?.Id,
-        player.PowerTime, player.Dashing, player.DashCooldown
+        player.PowerTime, player.Chill, player.Dashing, player.DashCooldown
     };
 }

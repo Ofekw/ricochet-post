@@ -2,41 +2,41 @@ using static RicochetPost.Sheets;
 
 namespace RicochetPost;
 
-public enum Loadout { Mixed, BlasterOnly, BouncerOnly }
-
 public sealed class GameSettings
 {
     private readonly Dictionary<string, float> changes = [];
     public int Changed => changes.Count;
     public void Reset() => changes.Clear();
 
-    internal PickupRow PickupFor(PickupRow item)
+    internal StationRow StationFor(StationRow station)
     {
-        if (item == Pickup.Shield) return Pickup.ShieldFor(this);
-        if (item == Pickup.Relay) return Pickup.RelayFor(this);
-        var ammo = item == Pickup.Ammo ? Pickup.AmmoFor(this)
-            : item == Pickup.Fork ? Pickup.ForkFor(this)
-            : throw new InvalidOperationException($"No reward defined for {item.Id}.");
+        if (station == Station.Shield) return Station.ShieldFor(this);
+        if (station == Station.Power) return Station.PowerFor(this);
+        var ammo = station == Station.Ammo ? Station.AmmoFor(this)
+            : station == Station.Crate ? Station.CrateFor(this)
+            : throw new InvalidOperationException($"No station defined for {station.Id}.");
         return this[Dial.Loadout] == (int)Loadout.Mixed ? ammo : ammo with { Respawn = 0 };
+    }
+
+    internal PickupRow PickupFor(PickupRow item, int seed = 0)
+    {
+        var station = StationFor(item.Station);
+        if (item != Drop.Offer(station, seed)) station = station with { Respawn = 0 };
+        return item with { Station = station };
     }
 
     public void Nudge(DialRow dial, int direction)
     {
         float next = this[dial] + direction * dial.Step;
-        if (dial == Dial.Loadout && (next < dial.Min || next > dial.Max))
+        if (dial.Unit is "loadout" or "crate" && (next < dial.Min || next > dial.Max))
             next = direction > 0 ? dial.Min : dial.Max;
         this[dial] = Math.Clamp(next, dial.Min, dial.Max);
     }
 
     public static string Format(DialRow dial, float value) => dial.Unit switch
     {
-        "loadout" => (Loadout)value switch
-        {
-            Loadout.Mixed => "Mixed",
-            Loadout.BlasterOnly => "Blaster only",
-            Loadout.BouncerOnly => "Bouncer only",
-            _ => throw new ArgumentOutOfRangeException(nameof(value))
-        },
+        "loadout" => value == 0 ? "Mixed" : $"{Weapon.All[(int)value - 1].Id} only",
+        "crate" => Drop.Label(Station.Crate, (int)value),
         "rate" => value == 0 ? "Off" : $"{value:0.##} s",
         "percent" => $"{value * 100:0}%",
         "number" => $"{value:0}",

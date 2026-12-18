@@ -51,3 +51,13 @@ test('every reachable setting has a playable range and every category has contro
   }
   assert.ok(!issues.some(issue => issue.includes('Crater')), 'zero must be a valid no-dig default');
 });
+
+test('gun packs and their selectable stations have complete, consistent stock', () => {
+  const sheets = readSheets();
+  sheets.Pickup.Rime.Rounds = 0;
+  sheets.Pickup.Relay.Rounds = 1;
+  sheets.Dial.Crate.Max -= 1;
+  const issues = validate(sheets);
+  for (const path of ['Weapon.Rime', 'Pickup.Rime', 'Pickup.Relay', 'Dial.Crate'])
+    assert.ok(issues.some(issue => issue.includes(path)), `${path} was not reported`);
+});
