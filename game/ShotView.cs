@@ -383,7 +383,9 @@ internal sealed partial class MatchView
                 else Charge(at, tint, light);
                 break;
             case nameof(Weapon.Cluster) when shot.Fragment:
-                Crystal(at, axis * 13, side * 8, tint, light);
+                // Open the facets as the fan separates; the bright half always leads.
+                float width = Math.Min(11, 5 + shot.Age * 50);
+                Crystal(at, side * width, -axis * 15, tint, light);
                 break;
             case nameof(Weapon.Cluster):
                 for (int i = -1; i <= 1; i++)

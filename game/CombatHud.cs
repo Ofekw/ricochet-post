@@ -64,11 +64,11 @@ internal sealed partial class MatchView
     {
         var a = TagAnchor(game.One, game.Two);
         var b = TagAnchor(game.Two, game.One);
-        var gap = Vector2.Abs(b - a);
-        if (game.One.Health > 0 && game.Two.Health > 0 && gap.X < 140 && gap.Y < 64)
+        var gap = b - a;
+        if (game.One.Health > 0 && game.Two.Health > 0 && CloseTags(gap))
         {
             // Keep the outer edges clear for damage marks, including during a dash over a seam.
-            float split = MathF.CopySign(Math.Max(51, gap.X / 2), game.Two.Position.X - game.One.Position.X);
+            float split = MathF.CopySign(Math.Max(51, Math.Abs(gap.X) / 2), game.Two.Position.X - game.One.Position.X);
             float margin = 98 + Math.Abs(split);
             float middle = Math.Clamp((a.X + b.X) / 2, margin, Size.Width - margin);
             a.X = middle - split;
@@ -78,12 +78,14 @@ internal sealed partial class MatchView
         PlayerTag(game.Two, b, a);
     }
 
+    private static bool CloseTags(Vector2 gap) => Math.Abs(gap.X) < 140 && Math.Abs(gap.Y) < 64;
+
     private Vector2 TagAnchor(Player player, Player rival)
     {
         var pos = World(player.Position);
         var other = World(rival.Position);
-        bool below = pos.Y < 194 || (rival.Health > 0 && Math.Abs(pos.X - other.X) < 88
-            && pos.Y - other.Y is > 35 and < 152 && pos.Y < Size.Height - 100);
+        bool crowded = rival.Health > 0 && Math.Abs(pos.X - other.X) < 88 && pos.Y - other.Y is > 35 and < 152;
+        bool below = pos.Y < 194 || (pos.Y < Size.Height - 100 && (crowded || ShardsOverhead(player, rival)));
         float y = pos.Y + (below ? 71 : -86);
         float x = pos.X;
         if (FiringAim(player).Y * (below ? 1 : -1) > 0.86f) x += pos.X < Size.Width / 2 ? 70 : -70;
@@ -94,6 +96,24 @@ internal sealed partial class MatchView
             if (x < 49 || x > Size.Width - 49) x = other.X - offset;
         }
         return new(MathF.Round(Math.Clamp(x, 49, Size.Width - 49)), MathF.Round(y));
+    }
+
+    private bool ShardsOverhead(Player player, Player rival)
+    {
+        if (flights.Count == 0) return false;
+        // Knockback can lift one courier less than a pixel off a shared landing.
+        var offset = Arena.Delta(player.Position, rival.Position);
+        bool paired = rival.Health > 0 && CloseTags(offset)
+            && (player.Grounded && rival.Grounded || Math.Abs(offset.Y) < 1);
+        if (!player.Grounded && !(paired && rival.Grounded)) return false;
+        var origin = paired ? player.Position + offset / 2 : player.Position;
+        foreach (var shot in flights.Keys)
+        {
+            if (!shot.Fragment) continue;
+            var gap = Arena.Delta(origin, shot.Position);
+            if (Math.Abs(gap.X) < 200 && gap.Y is > -150 and < -30) return true;
+        }
+        return false;
     }
 
     private void PlayerTag(Player player, Vector2 at, Vector2 other)
