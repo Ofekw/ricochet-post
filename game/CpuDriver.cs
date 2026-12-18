@@ -43,7 +43,7 @@ internal sealed class CpuDriver(Arena arena, CpuRow profile)
         }
         else foreach (var item in Sheets.Pickup.All)
         {
-            if (!game.Available(item) || (item == Sheets.Pickup.Shield ? !self.CanClaimShield : self.Ammo > 0)) continue;
+            if (!game.Available(item) || !Wants(self, item)) continue;
             var pickup = Arena.Delta(self.Position, arena.Bonus(item));
             if (pickup.Length() > profile.Collect) continue;
             move = Math.Sign(pickup.X);
@@ -91,6 +91,13 @@ internal sealed class CpuDriver(Arena arena, CpuRow profile)
         float attack = elapsed - profile.Opening;
         bool fire = attack >= 0 && attack % (profile.Burst + profile.Rest) < profile.Burst;
         return input = new(move, aim, jump, fire, Dash: dash);
+    }
+
+    private static bool Wants(Player self, PickupRow item)
+    {
+        if (item == Sheets.Pickup.Shield) return self.CanClaimShield;
+        if (item == Sheets.Pickup.Relay) return self.Power != item;
+        return self.Ammo == 0;
     }
 
     private Vector2 Lead(Player self, Player target)
