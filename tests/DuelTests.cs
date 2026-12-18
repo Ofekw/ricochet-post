@@ -223,6 +223,61 @@ public class DuelTests
         Assert.True(game.One.Grounded && laps <= 1, $"No stable landing: {laps} laps, last position {game.One.Position}.");
     }
 
+    [Fact]
+    public void BothFightersCanBackOutAfterDashingIntoANarrowHoleAboveSteel()
+    {
+        arena.SelectMap(3573);
+        var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.ClusterOnly });
+        void Tick(int inward, bool fire = false, bool dash = false) =>
+            game.Tick(new(-inward, new(-1, 0.2f), Fire: fire, Dash: dash),
+                      new(inward, new(1, 0.2f), Fire: fire, Dash: dash));
+
+        // Wrap onto opposite catches and cut a two-cell opening, narrower than a fighter.
+        for (int i = 0; i < 175; i++) Tick(-1);
+        for (int i = 0; i < 53; i++) Tick(1, fire: i == 46);
+        var east = game.One.Position;
+        var west = game.Two.Position;
+        Assert.True(east.Y < -300 && west.Y < -300);
+        for (int i = 0; i < 45; i++)
+        {
+            Tick(1, dash: i == 0);
+            Assert.False(arena.Contact(game.One.Position, Motion.Arena.Radius, false, out _));
+            Assert.False(arena.Contact(game.Two.Position, Motion.Arena.Radius, false, out _));
+        }
+        var eastEdge = Arena.Origin.X + Landing.EastCatch.X;
+        var westEdge = Arena.Origin.X + Landing.WestCatch.X + Landing.WestCatch.Width;
+        Assert.InRange(game.One.Position.X, eastEdge, eastEdge + Motion.Arena.Radius);
+        Assert.InRange(game.Two.Position.X, westEdge - Motion.Arena.Radius, westEdge);
+
+        for (int i = 0; i < 42; i++) Tick(-1);
+        Assert.True(game.One.Position.X > east.X && game.Two.Position.X < west.X,
+            $"After reversing: P1 {game.One.Position}, P2 {game.Two.Position}");
+    }
+
+    [Theory]
+    [InlineData(107, 1080, false)]
+    [InlineData(108, 1680, false)]
+    [InlineData(109, 1680, true)]
+    public void ABlockedDashOnlyRestoresJumpsAfterALanding(int flightTicks, int speed, bool landed)
+    {
+        arena.SelectMap(3573);
+        var game = Start(new GameSettings { [Dial.DashSpeed] = speed });
+        var player = game.Two;
+        for (int i = 0; i < 175; i++) game.Tick(default, new(Move: -1));
+        for (int i = 0; i < 47; i++) game.Tick(default, new(Move: 1, Aim: new(1, 0.2f), Fire: i == 46));
+
+        // Spend both jumps, then dash into the cut just before or just after touching steel.
+        for (int i = 0; i < flightTicks; i++) game.Tick(default, new(Jump: i is 0 or 2));
+        Assert.Equal(!landed, player.AirJumped);
+        for (int i = 0; i < 17; i++) game.Tick(default, new(Move: 1, Dash: i == 0));
+        Assert.Equal(landed, arena.Contact(player.Position + Vector2.UnitY, Motion.Arena.Radius, false, out _));
+        Assert.Equal(landed, player.Grounded);
+        Assert.Equal(!landed, player.AirJumped);
+
+        game.Tick(default, new(Move: -1, Jump: true));
+        Assert.Equal(landed, player.Velocity.Y < 0);
+    }
+
     [Theory]
     [InlineData(Loadout.BlasterOnly)]
     [InlineData(Loadout.BouncerOnly)]

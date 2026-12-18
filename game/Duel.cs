@@ -373,14 +373,24 @@ public sealed class Player(SeatRow seat)
         Gliding = !Dashing && input.Jump && velocity.Y >= 0 && Character.GlideLimit > 0;
         velocity.Y = Math.Min(velocity.Y + motion.Gravity * dt, Gliding ? Character.GlideLimit : motion.FallLimit);
 
+        bool hadSupport = Grounded;
         Grounded = false;
         int steps = Math.Max(1, (int)MathF.Ceiling(velocity.Length() * dt / (motion.Radius * 0.5f)));
         for (int i = 0; i < steps; i++)
         {
+            var before = Position;
             Position = Arena.Wrap(Position + velocity * (dt / steps));
             float supportX = 0;
-            for (int j = 0; j < 5 && arena.Contact(Position, motion.Radius, false, out var hit); j++)
+            for (int corrections = 0; arena.Contact(Position, motion.Radius, false, out var hit); corrections++)
             {
+                // Opposing faces can trade the overlap in a gap too narrow for the fighter.
+                if (corrections == 5)
+                {
+                    Position = before;
+                    Grounded = hadSupport;
+                    velocity = Vector2.Zero;
+                    break;
+                }
                 Position = Arena.Wrap(Position + hit.Normal * (hit.Depth + 0.001f));
                 velocity -= hit.Normal * Math.Min(0, Vector2.Dot(velocity, hit.Normal));
                 if (hit.Normal.Y >= 0) continue;
@@ -388,6 +398,7 @@ public sealed class Player(SeatRow seat)
                 if (hit.Normal.Y < -motion.GroundSlope || supportX * hit.Normal.X < 0) Grounded = true;
                 supportX = hit.Normal.X;
             }
+            hadSupport = Grounded;
         }
         if (Grounded)
         {
