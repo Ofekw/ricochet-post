@@ -5,7 +5,7 @@ using static RicochetPost.Sheets;
 
 namespace RicochetPost;
 
-internal sealed class StageView : IDisposable
+internal sealed partial class StageView : IDisposable
 {
     private static readonly ScreenRow ScreenSize = Screen.Shared;
     private static readonly Color Rail = GetColor(Style.Arena.Route);
@@ -20,9 +20,11 @@ internal sealed class StageView : IDisposable
     public static Vector2 MouseWorld(Vector2 mouse, Rectangle area) =>
         (mouse - new Vector2(area.X, area.Y)) * (ScreenSize.Width / area.Width) + Arena.Origin;
 
-    public static RenderTexture2D NewTarget()
+    public static RenderTexture2D NewTarget() => NewTarget(ScreenSize.Height);
+
+    private static RenderTexture2D NewTarget(int height)
     {
-        var target = LoadRenderTexture(ScreenSize.Width, ScreenSize.Height);
+        var target = LoadRenderTexture(ScreenSize.Width, height);
         if (!IsRenderTextureValid(target)) throw new InvalidOperationException("Could not create the shared game surface.");
         return target;
     }
@@ -34,7 +36,7 @@ internal sealed class StageView : IDisposable
     public StageView(Arena arena)
     {
         this.arena = arena;
-        map = NewTarget();
+        map = NewTarget(ScreenSize.Height + TrimHeight + Lip * TerrainGrid.Rows);
         var textures = new Dictionary<string, Texture2D>();
         Texture2D Load(string file)
         {
@@ -68,8 +70,10 @@ internal sealed class StageView : IDisposable
         var ground = Load(arena.Texture);
         SetTextureWrap(ground, TextureWrap.Repeat);
         foreach (var prop in arena.Scenery) Load(prop.File);
+        var relief = StoneRelief(arena);
         BeginTextureMode(map);
         ClearBackground(Color.Blank);
+        BeginScissorMode(0, 0, ScreenSize.Width, ScreenSize.Height);
         Props(0);
         Props(1);
         Rlgl.DrawRenderBatchActive();
@@ -88,7 +92,13 @@ internal sealed class StageView : IDisposable
         Rlgl.DrawRenderBatchActive();
         Rlgl.EnableBackfaceCulling();
         Props(2);
+        EndScissorMode();
+        BeginBlendMode(BlendMode.AlphaPremultiply);
+        DrawTexture(relief, 0, 0, Color.White);
+        EndBlendMode();
+        PaintTrim();
         EndTextureMode();
+        UnloadTexture(relief);
         foreach (var texture in textures.Values) UnloadTexture(texture);
     }
 
@@ -107,49 +117,35 @@ internal sealed class StageView : IDisposable
         DrawRectangleGradientV(0, 0, ScreenSize.Width, ScreenSize.Height, arena.SkyTop, arena.SkyBottom);
         if (selecting)
         {
-            Blit(map, new(0, 0, ScreenSize.Width, ScreenSize.Height));
+            DrawTextureRec(map.Texture, Source(0, 0, ScreenSize.Width, ScreenSize.Height), Vector2.Zero, Color.White);
             return;
         }
         // Blit intact spans from the PMS texture using exactly the same mask as collision.
         for (int row = 0; row < TerrainGrid.Rows; row++)
         {
             int y = row * cell;
+            int above = row == 0 ? TerrainGrid.Rows - 1 : row - 1;
             for (int column = 0; column < TerrainGrid.Columns;)
             {
                 int first = column;
                 var tile = arena.Ground[column++, row];
-                while (column < TerrainGrid.Columns && arena.Ground[column, row] == tile) column++;
+                bool canCut = tile is Tile.Map or Tile.Brick;
+                bool exposed = canCut && arena.Ground[first, above] == Tile.Open;
+                while (column < TerrainGrid.Columns && arena.Ground[column, row] == tile &&
+                    (!canCut || (arena.Ground[column, above] == Tile.Open) == exposed)) column++;
                 int x = first * cell, width = (column - first) * cell;
                 if (tile == Tile.Map)
                 {
-                    var src = new Rectangle(x, ScreenSize.Height - y - cell, width, -cell);
-                    DrawTexturePro(map.Texture, src, new(x, y, width, cell), Vector2.Zero, 0, Color.White);
-                }
-                else if (tile == Tile.Brick)
-                {
-                    DrawRectangle(x, y, width, cell, Ink);
-                    DrawRectangle(x + 1, y, width - 2, cell - 2, Brick);
-                    DrawRectangle(x + 1, y + 4, width - 2, cell - 6, Fade(Ink, 0.48f));
-                    for (int i = x + (row % 2 + 1) * cell; i < x + width; i += 2 * cell)
-                        DrawRectangle(i - 2, y, 3, cell, Ink);
-                }
-                else if (tile == Tile.Steel)
-                {
-                    DrawRectangle(x, y, width, cell, Ink);
-                    DrawRectangle(x, y, width, 5, Steel);
-                    DrawRectangle(x, y + cell - 4, width, 3, Steel);
-                    for (int i = x + cell / 2; i < x + width; i += cell)
-                        DrawCircle(i, y + cell / 2, 3, Steel);
-                }
-                else if (tile == Tile.Deck)
-                {
-                    DrawRectangle(x, y, width, cell, Ink);
-                    DrawRectangle(x, y, width, 4, Rail);
-                    for (int i = x; i < x + width; i += cell)
+                    DrawTextureRec(map.Texture, Source(x, y, width, cell), new(x, y), Color.White);
+                    if (exposed)
                     {
-                        DrawLineEx(new(i + 2, y + cell - 3), new(i + cell - 6, y + 6), 4, Fade(Rail, 0.62f));
-                        DrawRectangle(i + cell - 6, y + cell - 6, 3, 3, Rail);
+                        int cut = ScreenSize.Height + TrimHeight + row * Lip;
+                        DrawTextureRec(map.Texture, Source(x, cut, width, Lip), new(x, y), Color.White);
                     }
+                }
+                else if (tile != Tile.Open)
+                {
+                    DrawCourse(tile, x, row, width, exposed);
                 }
             }
         }
@@ -158,29 +154,14 @@ internal sealed class StageView : IDisposable
             int middle = passage.Offset + passage.Span / 2;
             if (passage.Horizontal)
             {
-                Gate(new(0, middle), -Vector2.UnitX, clock);
-                Gate(new(ScreenSize.Width, middle), Vector2.UnitX, clock);
+                Gate(new(0, middle), passage.Span, -90, clock);
+                Gate(new(ScreenSize.Width, middle), passage.Span, 90, clock);
             }
             else
             {
-                Gate(new(middle, 0), Vector2.UnitY, clock);
-                Gate(new(middle, ScreenSize.Height), Vector2.UnitY, clock);
+                Gate(new(middle, 0), passage.Span, 0, clock);
+                Gate(new(middle, ScreenSize.Height), passage.Span, 180, clock);
             }
-        }
-    }
-
-    private static void Gate(Vector2 at, Vector2 direction, float clock)
-    {
-        var wing = new Vector2(-direction.Y, direction.X) * 14;
-        float sign = at.Y == 0 ? 1 : -1;
-        for (int i = 0; i < 3; i++)
-        {
-            float k = (i + (sign < 0 ? 1 - clock * 3 % 1 : clock * 3 % 1)) / 3;
-            var tip = at + direction * (sign * (5 + 58 * k));
-            var heel = tip - direction * 10;
-            var color = Fade(Rail, 0.28f + 0.68f * MathF.Sin(k * MathF.PI));
-            DrawLineEx(tip, heel - wing, 5, color);
-            DrawLineEx(tip, heel + wing, 5, color);
         }
     }
 
