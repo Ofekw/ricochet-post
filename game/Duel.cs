@@ -9,7 +9,11 @@ public enum WeaponCue { PinLock, HookRecall }
 internal enum HitResult { Damage, Block, Flare }
 
 public readonly record struct Controls(float Move = 0, Vector2 Aim = default, bool Jump = false,
-    bool Fire = false, bool Back = false, bool Dash = false);
+    bool Fire = false, bool Back = false, bool Dash = false)
+{
+    internal bool JumpTap { get; init; }
+    internal float? DashTapMove { get; init; }
+}
 
 public sealed class Shot
 {
@@ -383,7 +387,7 @@ public sealed class Player(SeatRow seat)
 
     private bool BufferJump(Controls input)
     {
-        bool pressed = input.Jump && !Previous.Jump;
+        bool pressed = input.JumpTap || input.Jump && !Previous.Jump;
         buffered = pressed ? motion.Buffer : buffered - Duel.Step;
         return pressed;
     }
@@ -410,13 +414,14 @@ public sealed class Player(SeatRow seat)
             velocity.X = Math.Clamp(velocity.X, -motion.Run, motion.Run);
             if (refundDash) DashCooldown = 0;
         }
-        bool startDash = input.Dash && !Previous.Dash && DashCooldown == 0;
+        bool startDash = DashCooldown == 0 && (input.DashTapMove != null || input.Dash && !Previous.Dash);
         if (startDash)
         {
             if (Concealed) SetPower(null);
             Chill = 0;
             DashCooldown = DashRules.Cooldown;
-            dashSpeed = MathF.CopySign(DashRules.Speed, input.Move != 0 ? input.Move : Aim.X);
+            float move = input.DashTapMove ?? input.Move;
+            dashSpeed = MathF.CopySign(DashRules.Speed, move != 0 ? move : Aim.X);
             parried = refundDash = false;
         }
         float run = Chill > 0 ? motion.Run * 0.5f : motion.Run;

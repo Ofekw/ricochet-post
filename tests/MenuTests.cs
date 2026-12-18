@@ -183,10 +183,7 @@ public class MenuTests
         }
     }
 
-    [Theory]
-    [InlineData(MenuKey.Accept)]
-    [InlineData(MenuKey.Back)]
-    public void ResumeDoesNotSpendTheSameButtonPressInTheFight(MenuKey key)
+    private GameMenu LocalFight()
     {
         var menu = new GameMenu(arena);
         Choose(menu, Choice.Local.Name);
@@ -194,6 +191,60 @@ public class MenuTests
         for (int i = 0; i < 3 * Motion.Arena.TickHz && menu.Match.Phase == Phase.Countdown; i++)
             menu.Tick(default, default);
         Assert.Equal(Phase.Fight, menu.Match.Phase);
+        return menu;
+    }
+
+    [Theory]
+    [InlineData(0.0085f, 1)]
+    [InlineData(0.0087f, 2)]
+    public void MovementTapsBetweenTicksReachTheFirstStepWithTheOriginalDashDirection(float release, int ticks)
+    {
+        var menu = LocalFight();
+        var dash = new Controls(Move: -1, Dash: true);
+        var jump = new Controls(Jump: true);
+        var reverse = new Controls(Move: 1);
+        menu.PlayFrame(0.008f, dash, jump);
+        Assert.False(menu.Match.One.Dashing);
+        Assert.True(menu.Match.Two.Grounded);
+        menu.PlayFrame(release, reverse, default);
+
+        var aligned = LocalFight();
+        aligned.Tick(dash, jump);
+        if (ticks == 2) aligned.Tick(reverse, default);
+        Assert.Equal(aligned.Match.One.Position, menu.Match.One.Position);
+        Assert.Equal(aligned.Match.Two.Position, menu.Match.Two.Position);
+    }
+
+    [Fact]
+    public void ReleasingBetweenStepsRearmsTheAirJumpWithoutStoringFire()
+    {
+        var menu = LocalFight();
+        var jump = new Controls(Jump: true);
+        menu.PlayFrame(Duel.Step, default, jump);
+        menu.PlayFrame(0.008f, default, new(Fire: true));
+        menu.PlayFrame(0.0085f, default, jump);
+        Assert.True(menu.Match.Two.AirJumped);
+        Assert.Empty(menu.Match.Shots);
+    }
+
+    [Fact]
+    public void PausingDiscardsMovementTapsThatHaveNotReachedAStep()
+    {
+        var menu = LocalFight();
+        menu.PlayFrame(0.008f, new(Jump: true), new(Dash: true));
+        menu.Pause();
+        menu.Navigate(MenuKey.Back);
+        menu.PlayFrame(Duel.Step, default, default);
+        Assert.True(menu.Match.One.Grounded);
+        Assert.False(menu.Match.Two.Dashing);
+    }
+
+    [Theory]
+    [InlineData(MenuKey.Accept)]
+    [InlineData(MenuKey.Back)]
+    public void ResumeDoesNotSpendTheSameButtonPressInTheFight(MenuKey key)
+    {
+        var menu = LocalFight();
         var first = key == MenuKey.Accept ? new Controls(Fire: true) : new Controls(Dash: true);
         var second = key == MenuKey.Accept ? new Controls(Jump: true) : new Controls(Dash: true);
         menu.Pause();

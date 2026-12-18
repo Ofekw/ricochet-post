@@ -65,7 +65,6 @@ internal static class Program
         var game = menu.Match;
         var keys = Hotkey.Shared;
         var navigation = new MenuInput();
-        float remaining = 0;
         bool fullscreen = false;
         while (!WindowShouldClose() && !menu.ExitRequested)
         {
@@ -81,7 +80,6 @@ internal static class Program
                 if (menu.Items.Count > 0)
                 {
                     navigation.Read(menu, couch);
-                    remaining = 0;
                 }
                 else if (IsKeyPressed(keys.Pause) || (menu.Page == MenuPage.Play && couch.Pressed(Pad.Standard.Start))
                     || (menu.Page == MenuPage.Fighters && (IsKeyPressed(keys.Lobby) ||
@@ -95,15 +93,7 @@ internal static class Program
                     var first = couch.Read(game.One, game.Phase, mouse, solo);
                     var second = solo ? default : couch.Read(game.Two, game.Phase, mouse);
                     if (menu.Page == MenuPage.Fighters) menu.Tick(first, second);
-                    else
-                    {
-                        remaining += dt;
-                        while (remaining >= Duel.Step)
-                        {
-                            menu.Tick(first, second);
-                            remaining -= Duel.Step;
-                        }
-                    }
+                    else menu.PlayFrame(dt, first, second);
                 }
                 if (audio.Muted != menu.Muted) audio.Muted = menu.Muted;
                 if (fullscreen != menu.Fullscreen)

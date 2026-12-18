@@ -27,6 +27,8 @@ public sealed class GameMenu
     private int digits;
     private int seedIndex;
     private Controls heldOne, heldTwo;
+    private Controls? pendingOne, pendingTwo;
+    private float remaining;
     public Duel Match { get; }
     public GameSettings Settings { get; } = new();
     public MenuPage Page { get; private set; }
@@ -137,10 +139,42 @@ public sealed class GameMenu
     private static T Cycle<T>(T[] options, T current, int step) =>
         options[(Array.IndexOf(options, current) + step + options.Length) % options.Length];
 
+    public void PlayFrame(float elapsed, Controls one, Controls two)
+    {
+        if (Page != MenuPage.Play) return;
+        one = AfterMenu(one, ref heldOne);
+        two = AfterMenu(two, ref heldTwo);
+        pendingOne = Sample(one, pendingOne, Match.One.Previous);
+        pendingTwo = Sample(two, pendingTwo, Match.Two.Previous);
+        remaining += elapsed;
+        while (remaining >= Duel.Step)
+        {
+            remaining -= Duel.Step;
+            Step(pendingOne ?? one, pendingTwo ?? two);
+            pendingOne = pendingTwo = null;
+        }
+    }
+
+    // Retain presses until the first step, but use live levels for glide, movement and fire.
+    private static Controls Sample(Controls input, Controls? pending, Controls previous)
+    {
+        var last = pending ?? previous;
+        return input with
+        {
+            JumpTap = pending?.JumpTap == true || input.Jump && !last.Jump,
+            DashTapMove = pending?.DashTapMove ?? (input.Dash && !last.Dash ? input.Move : null)
+        };
+    }
+
     public void Tick(Controls one, Controls two)
     {
         if (Page is not (MenuPage.Play or MenuPage.Fighters)) return;
-        Match.Tick(AfterMenu(one, ref heldOne), AfterMenu(two, ref heldTwo));
+        Step(AfterMenu(one, ref heldOne), AfterMenu(two, ref heldTwo));
+    }
+
+    private void Step(Controls one, Controls two)
+    {
+        Match.Tick(one, two);
         if (Match.Phase == Phase.Won) Show(MenuPage.Finish);
         else if (Page == MenuPage.Fighters && Match.Phase != Phase.Select)
         {
@@ -200,6 +234,8 @@ public sealed class GameMenu
 
     private void Show(MenuPage page, int index = 0, int firstVisible = 0)
     {
+        remaining = 0;
+        pendingOne = pendingTwo = null;
         Page = page;
         Cursor = index;
         FirstVisible = firstVisible;
