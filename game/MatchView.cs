@@ -399,14 +399,18 @@ internal sealed partial class MatchView : IDisposable
         }
         float flash = Math.Clamp((player.HitTime / game.Round.HitGrace - 0.55f) * 2, 0, 1);
         float kick = player.Dashing ? 0 : player.Flash / Size.Flash;
-        var recoil = player.Aim * (4 * kick * kick) - Vector2.UnitX * lean;
-        stage.Sprite(frame, pos - Vector2.UnitY * lift - recoil, Size.SpriteScale, player.Aim.X < 0, rim: tint, flash: flash);
+        var aim = FiringAim(player);
+        var recoil = aim * (4 * kick * kick) - Vector2.UnitX * lean;
+        stage.Sprite(frame, pos - Vector2.UnitY * lift - recoil, Size.SpriteScale, aim.X < 0, rim: tint, flash: flash);
         if (player.Chill > 0)
         {
             for (int d = -1; d <= 1; d += 2)
                 Crystal(pos + new Vector2(21 * d, 13 - 18 * flash), new(6 * d, -15), new(9, 4 * d), tint, Paper);
         }
-        if (!player.Dashing) Muzzle(pos + (player.Muzzle - player.Position), player.Aim, tint, kick);
+        if (player.Dashing) return;
+        var muzzle = pos + (player.Muzzle - player.Position);
+        if (player.Charge > 0) PinSight(muzzle, aim, tint, player.Charge);
+        else Muzzle(muzzle, aim, tint, kick);
     }
 
     private void Reward(PickupRow pickup)

@@ -8,7 +8,7 @@ namespace RicochetPost;
 
 internal sealed partial class MatchView
 {
-    private readonly record struct Flight(Vector2 At, Vector2 Tail, Player Owner, int Banks, float Turned);
+    private readonly record struct Flight(Vector2 At, Vector2 Tail, Player Owner, int Banks, float Turned, bool Recalling);
     private readonly record struct ContactStroke(Vector2 Back, Vector2 Heading, Color Tint);
     private Dictionary<Shot, Flight> flights = [], previousFlights = [];
     private readonly List<(Vector2 At, Vector2 Axis, Color Tint, float Born)> crossings = [];
@@ -35,7 +35,8 @@ internal sealed partial class MatchView
             if (returned && !shot.Returned) continue;
             var at = World(position);
             var stroke = default(ContactStroke);
-            if (flights.TryGetValue(shot, out var last) && last.Banks == shot.Bounces && last.Owner != target)
+            if (flights.TryGetValue(shot, out var last) && last.Banks == shot.Bounces && last.Owner != target
+                && (returned || last.Recalling == shot.Recalling))
             {
                 var back = Arena.Delta(at, last.Tail);
                 if (back.LengthSquared() > 96 * 96) back = Vector2.Normalize(back) * 96;
@@ -43,7 +44,7 @@ internal sealed partial class MatchView
                 if (shot.Wrapped) TrackCrossing(last.At, at, stroke.Tint);
             }
             if (!returned) return stroke;
-            flights[shot] = new(at, at, target, shot.Bounces, shot.Age);
+            flights[shot] = new(at, at, target, shot.Bounces, shot.Age, shot.Recalling);
             var heading = shot.Velocity.LengthSquared() > 0 ? Vector2.Normalize(shot.Velocity) : Vector2.Zero;
             return stroke with { Heading = heading };
         }
@@ -116,6 +117,47 @@ internal sealed partial class MatchView
         }
     }
 
+    private Vector2 FiringAim(Player player)
+    {
+        // Aim unlocks the tick after auto-fire. Keep the muzzle flash on the released Pin.
+        if (player.Flash > 0 && player.Charge == 0 && !player.Dashing)
+            foreach (var shot in flights.Keys)
+                if (shot.Owner == player && shot.Weapon.Id == nameof(Weapon.Pin)
+                    && !shot.Returned && shot.Bounces == 0 && shot.Age <= Size.Flash)
+                    return Vector2.Normalize(shot.Velocity);
+        return player.Aim;
+    }
+
+    private static void PinSight(Vector2 origin, Vector2 aim, Color tint, float charge)
+    {
+        var side = new Vector2(-aim.Y, aim.X);
+        var root = origin + aim * 35;
+        bool locked = charge >= Player.PinLock;
+        var end = root + aim * (locked ? 64 : 35);
+        DrawLineEx(root, end, 10, Ink);
+        DrawLineEx(root, end, locked ? 6 : 4, locked ? Paper : tint);
+        var latch = root + aim * 14;
+        if (locked)
+        {
+            // The split sight snaps shut when aim freezes. The second bar runs up to release.
+            float finish = (charge - Player.PinLock) / (1 - Player.PinLock);
+            PinBar(latch, side * 15, tint);
+            PinBar(latch + aim * (13 + 35 * finish), side * 15, tint);
+        }
+        else
+        {
+            var gap = side * (19 - 11 * charge / Player.PinLock);
+            PinBar(latch - gap, side * 7, tint);
+            PinBar(latch + gap, side * 7, tint);
+        }
+    }
+
+    private static void PinBar(Vector2 at, Vector2 span, Color tint)
+    {
+        DrawLineEx(at - span, at + span, 11, Ink);
+        DrawLineEx(at - span * 0.82f, at + span * 0.82f, 6, tint);
+    }
+
     private void ShotTrails()
     {
         (flights, previousFlights) = (previousFlights, flights);
@@ -132,18 +174,18 @@ internal sealed partial class MatchView
                 TrackCrossing(known ? last.At : World(shot.Owner.Muzzle), at, shot.Returned ? Gold : tint);
             if (shot.Armed)
             {
-                flights[shot] = new(at, at, shot.Owner, shot.Bounces, 0);
+                flights[shot] = new(at, at, shot.Owner, shot.Bounces, 0, false);
                 continue;
             }
 
-            // Start a fresh stroke on a turn; never draw back through the bank or the defender.
-            bool turn = known ? last.Owner != shot.Owner || last.Banks != shot.Bounces
-                : shot.Returned || shot.Bounces > 0;
+            // A Hook can turn in open air without a bank or a change of owner.
+            bool turn = known ? last.Owner != shot.Owner || last.Banks != shot.Bounces || last.Recalling != shot.Recalling
+                : shot.Returned || shot.Bounces > 0 || shot.Recalling;
             float turned = turn ? shot.Age : last.Turned;
             float scale = shot.Fragment ? 0.4f : shot.Weapon.Id is nameof(Weapon.Fork) or nameof(Weapon.Spray) ? 0.6f : 1;
             float length = Math.Min(shot.Velocity.Length() * Math.Min(0.084f * scale, shot.Age - turned), 90 * scale);
             var axis = length > 0 ? Vector2.Normalize(shot.Velocity) : Vector2.Zero;
-            flights[shot] = new(at, at - axis * length, shot.Owner, shot.Bounces, turned);
+            flights[shot] = new(at, at - axis * length, shot.Owner, shot.Bounces, turned, shot.Recalling);
             if (length <= 10) continue;
             var side = new Vector2(-axis.Y, axis.X) * scale;
             foreach (var p in Copies(at, length + 12, copies))
@@ -295,10 +337,40 @@ internal sealed partial class MatchView
                     DrawCircleV(pellet, 8, i == 0 ? light : tint);
                 }
                 break;
+            case nameof(Weapon.Pin):
+                DrawLineEx(at - axis * 24, at + axis * 8, 12, Ink);
+                DrawLineEx(at - axis * 24, at + axis * 8, 6, tint);
+                DrawTriangle(at + axis * 30, at + axis * 2 - side * 14, at + axis * 2 + side * 14, Ink);
+                DrawTriangle(at + axis * 22, at + axis * 5 - side * 8, at + axis * 5 + side * 8, light);
+                for (int i = 0; i < shot.Weapon.Damage; i++)
+                    PinBar(at - axis * (3 + 11 * i), side * 12, tint);
+                break;
+            case nameof(Weapon.Hook):
+                Grapnel(at, axis, side, tint, light, shot.Recalling);
+                break;
             default:
                 AirMail(at, axis * (1 + (shot.Weapon.Radius - 5) * 0.045f), tint, shot.Returned);
                 break;
         }
+    }
+
+    private static void Grapnel(Vector2 at, Vector2 axis, Vector2 side, Color tint, Color light, bool recalling)
+    {
+        float angle = MathF.Atan2(axis.Y, axis.X) * 180 / MathF.PI;
+        var bend = at - axis * 3;
+        float start = angle - (recalling ? 123 : 12);
+        DrawLineEx(at - axis * 20, at + axis * 14, 14, Ink);
+        DrawRing(bend, 8, 23, start, angle + 123, 20, Ink);
+        DrawLineEx(at - axis * 20, at + axis * 14, 7, tint);
+        DrawRing(bend, 12, 19, start, angle + 123, 20, tint);
+        for (int d = 1; d >= (recalling ? -1 : 1); d -= 2)
+        {
+            var barb = bend - axis * 9 + side * (15 * d);
+            DrawTriangle(barb - axis * 11, barb + axis * 4 + side * 9, barb + axis * 4 - side * 9, Ink);
+            DrawTriangle(barb - axis * 7, barb + axis * 3 + side * 5, barb + axis * 3 - side * 5, tint);
+        }
+        DrawTriangle(at + axis * 27, at + axis * 7 - side * 11, at + axis * 7 + side * 11, Ink);
+        DrawTriangle(at + axis * 20, at + axis * 10 - side * 6, at + axis * 10 + side * 6, light);
     }
 
     private static void Crystal(Vector2 at, Vector2 point, Vector2 facet, Color tint, Color light)

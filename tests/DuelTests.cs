@@ -1094,4 +1094,125 @@ public class DuelTests
         }
         Assert.Empty(game.Shots);
     }
+
+    [Fact]
+    public void PinLocksTheSightLineBeforeFiringAndCanBeReturnedAtFullStrength()
+    {
+        var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.PinOnly });
+        var hold = new Controls(Aim: Vector2.UnitX, Fire: true);
+        for (int i = 0; i < 54; i++) game.Tick(hold, default);
+        Assert.Empty(game.Shots);
+        Assert.True(game.One.Flash > 0);
+        for (int i = 0; i < 30 && game.Shots.Count == 0; i++)
+            game.Tick(new(Aim: -Vector2.UnitY, Fire: true), default);
+        var pin = Assert.Single(game.Shots);
+        Assert.Equal(0, pin.Velocity.Y);
+        for (int i = 0; i < 65 && Arena.Delta(pin.Position, game.Two.Position).Length() > 110; i++)
+            game.Tick(default, default);
+        game.Tick(default, new(Move: -1, Dash: true));
+        for (int i = 0; i < 90 && game.Shots.Count > 0; i++) game.Tick(default, default);
+        Assert.True(pin.Returned);
+        Assert.Equal(game.Round.Hearts - 3, game.One.Health);
+        Assert.Equal(game.Round.Hearts, game.Two.Health);
+    }
+
+    [Theory]
+    [InlineData(12, 1)]
+    [InlineData(53, 2)]
+    public void AnEarlyPinReleaseTradesPowerForTime(int ticks, int damage)
+    {
+        var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.PinOnly });
+        for (int i = 0; i < ticks; i++) game.Tick(new(Fire: true), default);
+        game.Tick(default, default);
+        var pin = Assert.Single(game.Shots);
+        Assert.True(pin.Velocity.Length() < Weapon.Pin.Speed);
+        for (int i = 0; i < 120 && game.Shots.Count > 0; i++) game.Tick(default, default);
+        Assert.Equal(game.Round.Hearts - damage, game.Two.Health);
+        Assert.Equal(0, game.One.Charge);
+    }
+
+    [Fact]
+    public void ADashCancelsTheRackPinWithoutSpendingARoundOrFiringAfterward()
+    {
+        arena.SelectMap(2);
+        var game = Start(new GameSettings { [Dial.BlasterHole] = 80 });
+        for (int i = 0; i < 67; i++) game.Tick(new(Aim: Vector2.UnitY, Fire: true), default);
+        for (int i = 0; i < 40; i++) game.Tick(default, default);
+        Assert.Equal(Weapon.Pin, game.One.CurrentWeapon);
+        for (int i = 0; i < 52; i++) game.Tick(new(Fire: true), default);
+        Assert.True(game.One.Charge > Player.PinLock);
+        game.Tick(new(Move: -1, Dash: true), default);
+        for (int i = 0; i < 26; i++) game.Tick(default, default);
+        Assert.Equal(Pickup.Pin.Rounds, game.One.Ammo);
+        Assert.Empty(game.Shots);
+        game.Tick(new(Aim: -Vector2.UnitY, Fire: true), default);
+        game.Tick(default, default);
+        Assert.True(Assert.Single(game.Shots).Velocity.Y < -900);
+        Assert.Equal(Pickup.Pin.Rounds - 1, game.One.Ammo);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CatchingTheHookAfterAVerticalWrapRecoversTheSpentRound(bool stepAside)
+    {
+        arena.SelectMap(3);
+        var game = Start(new GameSettings { [Dial.BlasterHole] = 80 });
+        for (int i = 0; i < 67; i++) game.Tick(new(Aim: Vector2.UnitY, Fire: true), default);
+        for (int i = 0; i < 40; i++) game.Tick(default, default);
+        Assert.Equal(Weapon.Hook, game.One.CurrentWeapon);
+        int ammo = game.One.Ammo;
+        game.Tick(new(Aim: -Vector2.UnitY, Fire: true), default);
+        var hook = Assert.Single(game.Shots);
+        Assert.Equal(ammo - 1, game.One.Ammo);
+        for (int i = 0; i < 48; i++) game.Tick(default, default);
+        Assert.True(hook.Wrapped && hook.Velocity.Y > 0);
+        for (int i = 0; i < 90 && game.Shots.Count > 0; i++)
+            game.Tick(new(Move: stepAside ? -1 : 0), default);
+        Assert.Empty(game.Shots);
+        Assert.Equal(stepAside ? ammo - 1 : ammo, game.One.Ammo);
+    }
+
+    [Fact]
+    public void SkimmingSteelCallsTheHookStraightBackAheadOfSchedule()
+    {
+        arena.SelectMap(3);
+        var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.HookOnly });
+        for (int i = 0; i < 101; i++) game.Tick(new(Move: -1), default);
+        for (int i = 0; i < 20; i++) game.Tick(default, default);
+        var cast = new Controls(Aim: new(-1, 0.18f), Fire: true);
+        game.Tick(cast, default);
+        var hook = Assert.Single(game.Shots);
+        for (int i = 0; i < 24 && hook.Bounces == 0; i++) game.Tick(default, default);
+        Assert.True(hook.Recalling && hook.Velocity.X > 0 && hook.Velocity.Y < 0);
+        for (int i = 0; i < 30 && game.Shots.Count > 0; i++) game.Tick(default, default);
+        Assert.Empty(game.Shots);
+        Assert.Equal(0, game.One.Ammo);
+        for (int i = 0; i < 68; i++) game.Tick(default, default);
+        game.Tick(cast, default);
+        Assert.Single(game.Shots);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void JumpingTheHookLeavesItsStrongerReturnToDodgeOrSteal(bool steal)
+    {
+        arena.SelectMap(3);
+        var game = Start(new GameSettings { [Dial.Loadout] = (int)Loadout.HookOnly, [Dial.PowerRate] = 0 });
+        for (int i = 0; i < 104; i++) game.Tick(new(Move: -1), new(Move: 1));
+        for (int i = 0; i < 18; i++) game.Tick(default, default);
+        for (int i = 0; i < 12; i++) game.Tick(default, new(Jump: i == 0));
+        game.Tick(new(Aim: -Vector2.UnitX, Fire: true), default);
+        var hook = Assert.Single(game.Shots);
+        for (int i = 1; i < 55; i++) game.Tick(default, new(Move: i > 32 ? 1 : 0));
+        Assert.True(hook.Recalling && hook.Wrapped);
+        Assert.Equal(game.Round.Hearts, game.Two.Health);
+        game.Tick(default, new(Move: steal ? -1 : 1, Dash: steal));
+        game.Tick(default, default);
+        Assert.Equal(steal ? game.Round.Hearts : game.Round.Hearts - 2, game.Two.Health);
+        if (!steal) return;
+        Assert.Same(hook, Assert.Single(game.Shots));
+        Assert.True(hook.Returned && !hook.Recalling && hook.Owner == game.Two && hook.Velocity.X < 0);
+    }
 }

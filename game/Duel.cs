@@ -23,6 +23,8 @@ public sealed class Shot
     public const float FuseDelay = 0.45f;
     public bool Armed { get; internal set; }
     public bool Fragment { get; }
+    public bool Recalling { get; internal set; }
+    public int Damage => Weapon.Damage + (Recalling || Returned && Weapon == Sheets.Weapon.Hook ? 1 : 0);
     internal int Digs { get; set; }
 
     internal static float StartOffset(WeaponRow weapon) => Motion.Arena.Radius - weapon.Radius;
@@ -106,6 +108,8 @@ public sealed class Player(SeatRow seat)
     internal bool CanClaimShield => CanClaim(Pickup.Shield);
     public float HitTime { get; private set; }
     public float Flash { get; private set; }
+    public const float PinLock = 0.65f;
+    public float Charge { get; private set; }
     public float DashCooldown { get; private set; }
     public bool Dashing => DashCooldown > DashRules.Cooldown - DashRules.Duration;
     internal MotionRow Movement => motion;
@@ -125,11 +129,23 @@ public sealed class Player(SeatRow seat)
 
     internal void Protect(float duration) => ShieldDuration = Shield = duration;
 
+    private void CancelWindup()
+    {
+        burst = 0;
+        if (Charge > 0) Charge = Flash = 0;
+    }
+
     private void Reload(WeaponRow weapon, int rounds)
     {
         Ammo = magazine == weapon ? Math.Max(Ammo, rounds) : rounds;
         magazine = weapon;
-        burst = 0;
+        CancelWindup();
+    }
+
+    internal void CatchHook()
+    {
+        if (magazine == Weapon.Hook) Ammo = Math.Min(Ammo + 1, Pickup.Hook.Rounds);
+        if (CurrentWeapon == Weapon.Hook) cooldown = Math.Max(0, cooldown - 0.22f);
     }
 
     internal float ClaimDistance(PickupRow item, Vector2 position)
@@ -176,7 +192,8 @@ public sealed class Player(SeatRow seat)
 
     internal void ClearBonuses()
     {
-        burst = Ammo = 0;
+        CancelWindup();
+        Ammo = 0;
         SetPower(null);
         Chill = 0;
         Protect(0);
@@ -229,19 +246,37 @@ public sealed class Player(SeatRow seat)
         HitTime = Math.Max(0, HitTime - Duel.Step);
         Flash = Math.Max(0, Flash - Duel.Step);
         cooldown = Math.Max(0, cooldown - Duel.Step);
-        if (!input.Fire || Dashing) burst = 0;
+        if (!input.Fire) burst = 0;
         if (Dashing)
         {
+            CancelWindup();
             Aim = Vector2.UnitX * Math.Sign(dashSpeed);
             return null;
         }
-        var direction = input.Aim;
-        if (direction == Vector2.Zero && autoTarget is { } target)
-            direction = arena.ShotPath(Muzzle, target, CurrentWeapon);
-        if (direction.LengthSquared() > 0.0001f) Aim = Vector2.Normalize(direction);
-        if (!input.Fire || cooldown > 0) return null;
-        if (Concealed) SetPower(null);
         var weapon = CurrentWeapon;
+        // Mouse release also drops the aim vector. Fire along the last sight line, not a new auto-aim.
+        if (Charge == 0 || input.Fire && Charge < PinLock)
+        {
+            var direction = input.Aim;
+            if (direction == Vector2.Zero && autoTarget is { } target)
+                direction = arena.ShotPath(Muzzle, target, weapon);
+            if (direction.LengthSquared() > 0.0001f) Aim = Vector2.Normalize(direction);
+        }
+        if (cooldown > 0 || !input.Fire && Charge == 0) return null;
+        if (Concealed) SetPower(null);
+        if (weapon == Weapon.Pin)
+        {
+            if (input.Fire)
+            {
+                Charge += Duel.Step / 0.6f;
+                Flash = Screen.Shared.Flash * Charge;
+                if (Charge < 1) return null;
+            }
+            else weapon = Charge < PinLock
+                ? weapon with { Damage = 1, Speed = 1000 }
+                : weapon with { Damage = 2, Speed = 1270 };
+            Charge = 0;
+        }
         if (Ammo > 0) Ammo--;
         cooldown = weapon.Cooldown * (Power == Pickup.Rush ? 0.6f : 1);
         Flash = Screen.Shared.Flash;
@@ -273,7 +308,7 @@ public sealed class Player(SeatRow seat)
             Velocity = Velocity with { Y = -motion.Jump * 0.8f };
             return HitResult.Block;
         }
-        int damage = shot.Weapon.Damage;
+        int damage = shot.Damage;
         if (Armor > 0 && !shot.Returned && shot.Bounces == 0)
         {
             int blocked = Math.Min(Armor, damage);
@@ -302,6 +337,11 @@ public sealed class Player(SeatRow seat)
         else return false;
         shot.Returned = true;
         shot.Owner = this;
+        if (shot.Weapon == Weapon.Hook)
+        {
+            shot.Recalling = false;
+            shot.Age = 0;
+        }
         if (shot.Armed)
         {
             shot.Armed = false;
@@ -648,6 +688,13 @@ public sealed class Duel(Arena arena)
         PlaySample?.Invoke(shot.Weapon.Sound);
     }
 
+    private void Recall(Shot hook)
+    {
+        hook.Recalling = true;
+        hook.Velocity = -hook.Velocity;
+        PlaySample?.Invoke(hook.Weapon.Sound);
+    }
+
     private bool Return(Shot shot, Player target)
     {
         if (!target.TryReturn(shot)) return false;
@@ -707,6 +754,7 @@ public sealed class Duel(Arena arena)
             return false;
         }
         if (shot.Age >= weapon.Lifetime) return false;
+        if (weapon == Weapon.Hook && !shot.Recalling && shot.Age >= 0.36f) Recall(shot);
         if (weapon == Weapon.Hound && !target.Concealed) shot.Guide(target.Muzzle);
         shot.Velocity += Vector2.UnitY * (weapon.Gravity * Step);
         int steps = Math.Max(1, (int)MathF.Ceiling(shot.Velocity.Length() * Step / weapon.Radius));
@@ -723,7 +771,7 @@ public sealed class Duel(Arena arena)
                 }
                 var surface = shot.Position + hit.Normal * (hit.Depth - weapon.Radius);
                 if (weapon.Crater > 0) arena.Ground.Dig(surface, weapon.Crater);
-                bool bank = shot.Bounces < weapon.Bounces && Vector2.Dot(shot.Velocity, hit.Normal) < 0;
+                bool bank = !shot.Recalling && shot.Bounces < weapon.Bounces && Vector2.Dot(shot.Velocity, hit.Normal) < 0;
                 Impact?.Invoke(Arena.Wrap(surface), shot.Owner.Seat, bank ? ImpactKind.Bank : ImpactKind.Chip);
                 PlayCue?.Invoke(Cue.Chip);
                 if (cluster)
@@ -735,14 +783,25 @@ public sealed class Duel(Arena arena)
                 // Only follow the hole if the dig actually cleared it. Steel and intact cover stop the drill.
                 if (weapon == Weapon.Drill && shot.Digs++ < 3 && !arena.Contact(shot.Position, weapon.Radius, true, out _))
                     continue;
-                if (shot.Bounces >= weapon.Bounces) return false;
+                if (shot.Recalling || shot.Bounces >= weapon.Bounces) return false;
                 shot.MoveTo(shot.Position + hit.Normal * (hit.Depth + 0.01f));
                 if (bank)
                 {
-                    shot.Velocity = Vector2.Reflect(shot.Velocity, hit.Normal) * weapon.Restitution;
                     shot.Bounces++;
-                    PlaySample?.Invoke(weapon.Sound);
+                    if (weapon == Weapon.Hook) Recall(shot);
+                    else
+                    {
+                        shot.Velocity = Vector2.Reflect(shot.Velocity, hit.Normal) * weapon.Restitution;
+                        PlaySample?.Invoke(weapon.Sound);
+                    }
                 }
+            }
+            if (shot.Recalling && Arena.Delta(shot.Position, shot.Owner.Position).Length() <= weapon.Radius + Motion.Arena.Radius)
+            {
+                shot.Owner.CatchHook();
+                Impact?.Invoke(shot.Position, shot.Owner.Seat, ImpactKind.Collect);
+                PlayCue?.Invoke(Cue.Collect);
+                return false;
             }
             if (Arena.Delta(shot.Position, target.Position).Length() > weapon.Radius + Motion.Arena.Radius) continue;
             if (Return(shot, target)) return true;

@@ -73,7 +73,7 @@ internal sealed partial class MatchView
         PlayerTag(game.Two, b, a);
     }
 
-    private static Vector2 TagAnchor(Player player, Player rival)
+    private Vector2 TagAnchor(Player player, Player rival)
     {
         var pos = World(player.Position);
         var other = World(rival.Position);
@@ -81,7 +81,7 @@ internal sealed partial class MatchView
             && pos.Y - other.Y is > 35 and < 152 && pos.Y < Size.Height - 100);
         float y = pos.Y + (below ? 71 : -86);
         float x = pos.X;
-        if (player.Aim.Y * (below ? 1 : -1) > 0.86f) x += pos.X < Size.Width / 2 ? 70 : -70;
+        if (FiringAim(player).Y * (below ? 1 : -1) > 0.86f) x += pos.X < Size.Width / 2 ? 70 : -70;
         if (rival.Health > 0 && Math.Abs(x - other.X) < 88 && Math.Abs(y - other.Y) < 64)
         {
             float offset = MathF.CopySign(92, pos.X - other.X);

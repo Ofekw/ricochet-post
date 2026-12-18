@@ -47,11 +47,15 @@ In Mixed, the left steel runway offers a limited weapon. The map seed sets the f
 | `0004` | Spray | Tap for a straight shot or hold to fan three shots, then pause between bursts. |
 | `0005` | Drill | Fire down to cut through successive layers. Follow the shot through the shaft to the steel catch. |
 
-In Mixed, dig through the left deck and drop out the bottom to reach the upper-left rack. It starts with **Fuse** on even seeds or **Cluster** on odd seeds. Each pack gives three shots. Use **Upper left weapon** to keep getting the same pack.
+In Mixed, dig through the left deck and drop out the bottom to reach the upper-left rack. Cycle starts with **Fuse** on `0000`, **Cluster** on `0001`, **Pin** on `0002` and **Hook** on `0003`, then repeats every four seeds. Hook packs hold four shots; the other three packs hold three each. Use **Upper left weapon** in **Shaft drops** to keep getting the same pack.
 
 A Fuse charge plants on contact and the ring counts down for 0.45 seconds. Dash into an enemy charge before the ring runs out to kick it back and restart the timer on its next landing. A blast costs two hearts. Steel blocks it.
 
 Hold fire to lob a Cluster and release to split it into five shards. If you dash into the lob, keep fire held to take over the split. Let go to send the shards back. A lob that hits terrain splits on impact.
+
+Hold fire to charge a Pin. The sight snaps shut when aim locks. Release before the lock for a one-heart hit or after it for two. At full charge the Pin fires automatically for three. Dash to cancel without spending a shot. A returned Pin keeps its strength.
+
+A Hook retraces its path after 0.36 seconds or as soon as it strikes terrain. A second barb marks the trip back. It costs one heart going out and two coming back. Catch your own Hook to recover a round and fire sooner, or dash into an enemy Hook to steal it.
 
 The right runway cycles through powers. Set **Right power-up** in **Runway drops** to practice one. The ring beside your tag counts down the five seconds left on a timed power. Taking another timed power or the shield replaces it.
 
