@@ -19,7 +19,6 @@ internal sealed partial class MatchView : IDisposable
     private readonly Font small = Typeface(Style.Arena.TextFont, 40);
     private readonly RenderTexture2D surface = NewTarget();
     private readonly List<(Vector2 At, Color Tint, float Born, ImpactKind Kind)> sparks = [];
-    private readonly List<(Vector2 At, Color Tint, float Born)> trails = [];
     private readonly Arena arena;
     private readonly StageView stage;
     private readonly JazzBank bank;
@@ -113,16 +112,13 @@ internal sealed partial class MatchView : IDisposable
     {
         if (!game.Paused) clock += dt;
         if (menu.Items.Count != 0) menuClock += dt;
-        if (game.Phase == Phase.Countdown)
+        if (game.Phase is Phase.Select or Phase.Countdown)
         {
             sparks.Clear();
-            trails.Clear();
+            flights.Clear();
+            crossings.Clear();
         }
-        else
-        {
-            sparks.RemoveAll(spark => clock - spark.Born >= Size.Trail);
-            trails.RemoveAll(dot => clock - dot.Born >= Size.Trail);
-        }
+        else sparks.RemoveAll(spark => clock - spark.Born >= Size.Trail);
         if (menu.Page is MenuPage.Home or MenuPage.Map) DrawPreview();
         BeginTextureMode(surface);
         ClearBackground(Ink);
@@ -134,16 +130,12 @@ internal sealed partial class MatchView : IDisposable
             Score();
             foreach (var item in Pickup.All)
                 if (game.Available(item)) Reward(item);
-            foreach (var (at, color, born) in trails)
-            {
-                float strength = 1 - (clock - born) / Size.Trail;
-                DrawCircleV(at, 2 + 3 * strength, Fade(color, strength));
-            }
-            foreach (var shot in game.Shots) Projectile(shot);
             Effects();
+            ShotTrails();
             DrawPlayer(game.One);
             DrawPlayer(game.Two);
             PlayerTags();
+            ShotHeads();
             if (!game.Paused && game.Phase == Phase.Countdown)
             {
                 int n = (int)MathF.Ceiling(game.Timer * 3 / game.CountIn);
@@ -279,14 +271,16 @@ internal sealed partial class MatchView : IDisposable
     }
 
     // A sprite crossing a seam is visible on both sides, but has only one name tag.
-    private static IEnumerable<Vector2> Copies(Vector2 p, float margin)
+    private static ReadOnlySpan<Vector2> Copies(Vector2 p, float margin, Span<Vector2> copies)
     {
-        yield return p;
+        copies[0] = p;
+        int count = 1;
         float x = p.X < margin ? Size.Width : p.X > Size.Width - margin ? -Size.Width : 0;
         float y = p.Y < margin ? Size.Height : p.Y > Size.Height - margin ? -Size.Height : 0;
-        if (x != 0) yield return p + new Vector2(x, 0);
-        if (y != 0) yield return p + new Vector2(0, y);
-        if (x != 0 && y != 0) yield return p + new Vector2(x, y);
+        if (x != 0) copies[count++] = p + new Vector2(x, 0);
+        if (y != 0) copies[count++] = p + new Vector2(0, y);
+        if (x != 0 && y != 0) copies[count++] = p + new Vector2(x, y);
+        return copies[..count];
     }
 
     private void DrawPlayer(Player player)
@@ -307,7 +301,7 @@ internal sealed partial class MatchView : IDisposable
             var idle = bank.Get(player.Character, Pose.Stand).Frames[0];
             lift = (idle.Height + idle.OffsetY) * Size.SpriteScale - Motion.Arena.Radius;
         }
-        foreach (var copy in Copies(pos, 100)) Body(player, copy, frame, tint, lift);
+        foreach (var copy in Copies(pos, 110, stackalloc Vector2[4])) Body(player, copy, frame, tint, lift);
     }
 
     private void Body(Player player, Vector2 pos, SpriteFrame frame, Color tint, float lift)
@@ -315,13 +309,24 @@ internal sealed partial class MatchView : IDisposable
         if (player.Grounded) DrawEllipse((int)pos.X, (int)(pos.Y + Motion.Arena.Radius), 23, 5, Fade(Ink, 0.72f));
         if (player.Dashing)
         {
-            var tail = -player.Aim * 76;
-            for (int i = -1; i <= 1; i++)
+            float elapsed = player.DashRules.Cooldown - player.DashCooldown;
+            float length = Math.Min(98, 28 + elapsed * player.DashRules.Speed);
+            var wing = new Vector2(-player.Aim.Y, player.Aim.X);
+            for (int i = -1; i <= 1; i += 2)
             {
-                var end = pos + Vector2.UnitY * i * 14;
-                DrawLineEx(end + tail * (i == 0 ? 1.2f : 0.85f), end, 7, Fade(tint, 0.78f));
+                var end = pos + wing * i * 15;
+                DrawTriangle(end - player.Aim * length, end + wing * 6, end - wing * 6, tint);
             }
-            DrawRing(pos, 33, 38, player.Aim.X < 0 ? 100 : -80, player.Aim.X < 0 ? 260 : 80, 24, Gold);
+            bool returned = false;
+            foreach (var spark in sparks)
+                if (spark.Kind == ImpactKind.Return && spark.Tint.Equals(tint) && clock - spark.Born <= elapsed + 0.025f)
+                    returned = true;
+            if (!returned)
+            {
+                var tip = pos + player.Aim * 38;
+                DrawLineEx(tip - player.Aim * 14 - wing * 29, tip, 7, Gold);
+                DrawLineEx(tip, tip - player.Aim * 14 + wing * 29, 7, Gold);
+            }
         }
         if (player.Shield > 0)
         {
@@ -335,10 +340,10 @@ internal sealed partial class MatchView : IDisposable
             }
         }
         float flash = Math.Clamp((player.HitTime / game.Round.HitGrace - 0.55f) * 2, 0, 1);
-        stage.Sprite(frame, pos - Vector2.UnitY * lift, Size.SpriteScale, player.Aim.X < 0, rim: tint, flash: flash);
-        var origin = pos + (player.Muzzle - player.Position);
-        DrawLineEx(origin + player.Aim * 37, origin + player.Aim * 46, 3.5f, tint);
-        if (player.Flash > 0) DrawCircleV(origin + player.Aim * 28, 8 * player.Flash / Size.Flash, Paper);
+        float kick = player.Dashing ? 0 : player.Flash / Size.Flash;
+        var recoil = player.Aim * (4 * kick * kick);
+        stage.Sprite(frame, pos - Vector2.UnitY * lift - recoil, Size.SpriteScale, player.Aim.X < 0, rim: tint, flash: flash);
+        if (!player.Dashing) Muzzle(pos + (player.Muzzle - player.Position), player.Aim, tint, kick);
     }
 
     private void Reward(PickupRow pickup)
@@ -358,55 +363,53 @@ internal sealed partial class MatchView : IDisposable
         Text(pickup.Name, label.X, label.Y, 21, Fade(tint, opacity));
     }
 
-    private void Projectile(Shot shot)
-    {
-        var position = World(shot.Position);
-        var velocity = shot.Velocity;
-        var tint = GetColor(shot.Owner.Seat.Tint);
-        bool trace = shot.Returned || shot.Weapon.Bounces > 0;
-        if (menu.Page == MenuPage.Play && trace) trails.Add((position, tint, clock));
-        var frame = bank.Get(shot.Weapon.Sprite).At(shot.Age);
-        foreach (var p in Copies(position, 48))
-        {
-            if (!trace) DrawLineEx(p - velocity * Math.Min(0.036f, shot.Age), p, 5, tint);
-            DrawCircleV(p, shot.Weapon.Radius + 5, Fade(tint, 0.55f));
-            if (shot.Returned) DrawRing(p, 12, 15, 0, 360, 24, Gold);
-            stage.Sprite(frame, p, 1.9f, degrees: MathF.Atan2(velocity.Y, velocity.X) * 180 / MathF.PI,
-                centered: true, shadow: false);
-        }
-    }
-
     private void Effects()
     {
+        Span<Vector2> copies = stackalloc Vector2[4];
         foreach (var (at, color, born, kind) in sparks)
         {
             float t = (clock - born) / Size.Trail;
-            foreach (var pos in Copies(at, 70))
+            foreach (var pos in Copies(at, 70, copies))
             {
                 if (kind == ImpactKind.AirJump)
                     DrawEllipseLines((int)pos.X, (int)pos.Y + 22, 18 + t * 23, 5 + t * 6, Fade(color, 1 - t));
-                else if (kind is ImpactKind.Block or ImpactKind.Wrap or ImpactKind.Collect)
+                else if (kind == ImpactKind.Collect)
+                {
+                    for (int i = -1; i <= 1; i += 2)
+                    {
+                        var start = pos + new Vector2(i * (27 + 23 * t), -8 - t * 32);
+                        DrawLineEx(start, start + new Vector2(i * 8, -16), 5, Fade(Bonus, 1 - t));
+                    }
+                }
+                else if (kind is ImpactKind.Block or ImpactKind.Wrap)
                     DrawRing(pos, 14 + t * 47, 21 + t * 47, 0, 360, 40, Fade(color, 1 - t));
                 else
                     Burst(pos, color, born, kind, t);
             }
-            if (kind == ImpactKind.Return)
-            {
-                float x = Math.Clamp(at.X, 75, Size.Width - 75);
-                float y = at.Y < 210 ? at.Y + 155 : at.Y - 155;
-                Strip(x - 69, y - 17, 130, 34, 8, Ink);
-                Text("RETURN!", x, y, 30, Gold, true);
-            }
+            if (kind == ImpactKind.Return) ReturnStamp(at, color, t);
         }
+    }
+
+    private void ReturnStamp(Vector2 at, Color tint, float t)
+    {
+        float x = Math.Clamp(at.X, 85, Size.Width - 85);
+        float y = at.Y + (at.Y < 240 ? 152 : -152) + 10 * MathF.Sin(t * MathF.Tau) * (1 - t);
+        Strip(x - 82, y - 24, 154, 52, 10, Ink);
+        Strip(x - 77, y - 20, 146, 40, 8, Gold);
+        Strip(x - 78, y + 20, 146, 5, 1, tint);
+        DrawRing(new(x - 43, y), 7, 12, -90, 90, 12, Ink);
+        DrawLineEx(new(x - 58, y + 9), new(x - 42, y + 9), 5, Ink);
+        DrawLineEx(new(x - 55, y - 9), new(x - 42, y - 9), 5, Ink);
+        DrawTriangle(new(x - 63, y - 9), new(x - 51, y - 1), new(x - 51, y - 17), Ink);
+        Text("RETURN", x + 17, y - 1, 33, Ink, true);
     }
 
     private static void Burst(Vector2 pos, Color tint, float born, ImpactKind kind, float t)
     {
-        if (kind is ImpactKind.Bank or ImpactKind.Return)
-            DrawRing(pos, 6 + t * 42, 11 + t * 42, 0, 360, 32, Fade(Gold, 1 - t));
-        for (int i = 0; i < 8; i++)
+        int count = kind is ImpactKind.Hit or ImpactKind.Return ? 6 : 4;
+        for (int i = 0; i < count; i++)
         {
-            float angle = i * MathF.PI / 4 + born;
+            float angle = i * MathF.Tau / count + born;
             var ray = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
             if (kind == ImpactKind.Chip)
             {
@@ -414,8 +417,10 @@ internal sealed partial class MatchView : IDisposable
                 DrawRectangleV(chip, new(7, 7), Fade(i % 2 == 0 ? Gold : tint, 1 - t));
                 continue;
             }
-            var color = i % 2 == 0 ? Paper : tint;
-            DrawLineEx(pos + ray * (6 + t * 38), pos + ray * (33 + t * 24), 5, Fade(color, 1 - t));
+            var color = kind == ImpactKind.Return ? Gold : i % 2 == 0 ? Paper : tint;
+            float distance = kind == ImpactKind.Bank ? 25 : 48;
+            var start = pos + ray * (9 + t * distance);
+            DrawLineEx(start, start + ray * (distance * 0.65f * (1 - t)), 6, Fade(color, 1 - t));
         }
     }
 

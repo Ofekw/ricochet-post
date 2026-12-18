@@ -28,7 +28,7 @@ One controller goes to P1 in solo or P2 in a two-player duel. Two controllers wo
 
 Follow the gold gates to run out one side or fall through the bottom and come back at the top. Players and shots keep their momentum. Light rims mark landing surfaces. Fire down to cut through the orange striped deck or the stacked parcels on generated maps. The riveted blue steel never breaks, so there's always somewhere to land. When the bar under your tag fills and the gold chevrons appear, dash into an incoming shot to send it back.
 
-Match the tag above your fighter to the hearts in the top corner. In a multi-life match, the portrait beside the hearts counts remaining lives. The number under the flag between the scores is the target.
+Match the tag above your fighter to the hearts in the top corner. In a multi-life match, the portrait beside the hearts counts remaining lives. The number under the flag between the scores is the target. Shot trails follow the shooter's color. Watch for matching marks at both edges when a shot crosses, and a gold fold on a returned dart.
 
 By default, each fighter starts with four health and one life. A Blaster hit costs one. Grab the upper ammo pack for six Bouncers that bank off terrain and hit for two, or drop down the middle for a 3.5-second shield. Leave the shield pickup before trying to collect it again.
 
