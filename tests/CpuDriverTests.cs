@@ -7,9 +7,9 @@ public class CpuDriverTests
 {
     private readonly Arena arena = Arena.Load(GameFiles.Open([]));
 
-    private Duel Start(GameSettings settings, CpuRow difficulty, FighterRow fighter)
+    private Duel Start(GameSettings settings, CpuRow difficulty, FighterRow fighter, Duel? rematch = null)
     {
-        var duel = new Duel(arena);
+        var duel = rematch ?? new Duel(arena);
         duel.Configure(settings, difficulty, fighter);
         duel.Tick(new(Fire: true), default);
         for (int i = 0; i < 3 * Motion.Arena.TickHz && duel.Phase == Phase.Countdown; i++)
@@ -30,6 +30,25 @@ public class CpuDriverTests
 
         for (int i = 0; i < 30 * Motion.Arena.TickHz && duel.Phase != Phase.Won; i++)
             duel.Tick(default, default);
+
+        Assert.Same(duel.Two, duel.Winner);
+    }
+
+    [Fact]
+    public void AHookChaseCanEscapeRepeatedLandingsAndFinishTheRematch()
+    {
+        arena.SelectMap(803);
+        var settings = new GameSettings { [Dial.Target] = 1, [Dial.StartingAmmo] = 6 };
+        var duel = Start(settings, Cpu.Cracked, Fighter.Jazz);
+        for (int i = 0; i < 10 * Motion.Arena.TickHz && duel.Phase != Phase.Won; i++)
+            duel.Tick(default, default);
+        Assert.Equal(Phase.Won, duel.Phase);
+
+        duel = Start(settings, Cpu.Cracked, Fighter.Jazz, duel);
+        Assert.True(duel.Two.Position.X < duel.One.Position.X);
+        // Reverse once, then let the shots knock P1 onto the far catch.
+        for (int i = 0; i < 30 * Motion.Arena.TickHz && duel.Phase != Phase.Won; i++)
+            duel.Tick(new(Move: i < 18 ? -1 : i < 74 ? 1 : 0), default);
 
         Assert.Same(duel.Two, duel.Winner);
     }

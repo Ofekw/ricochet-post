@@ -31,7 +31,11 @@ internal sealed class CpuDriver(Arena arena, CpuRow profile)
         if (!target.Concealed) lastSeen = target.Position;
         var gap = Arena.Delta(self.Position, lastSeen);
         var aim = target.Concealed ? self.Aim : Lead(self, target);
+        // Catching every Hook can keep us from ever switching back to the Blaster.
+        // Judge progress with that pack by where we land, not how high we jump.
+        bool hookPack = self.Ammo > 0 && self.CurrentWeapon == Sheets.Weapon.Hook;
         if (!chase || backingOut || input.Move == 0 ||
+            (!hookPack || self.Grounded) &&
             Arena.Delta(foothold, self.Position).Length() >= self.Movement.Radius)
         {
             foothold = self.Position;
