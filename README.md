@@ -38,7 +38,7 @@ Follow the gold gates to run out one side or fall through the bottom and come ba
 
 Match the tag above your fighter to the hearts in the top corner. A cracked heart beside the tag marks a hit. In a multi-life match, the portrait beside the hearts counts remaining lives. The number under the flag between the scores is the target. Shot trails follow the current owner's color. Watch for matching marks at both edges when a shot crosses. After a return, a solid gold tab flashes on your tag. Its arrow points in the shot's new direction.
 
-The weapon mark beside your hearts shows what you'll fire next. A number counts shots left; the sideways eight means unlimited shots. Spend your last round in Mixed and the mark switches to the Blaster. It disappears while you're knocked out.
+The weapon mark beside your hearts shows what you'll fire next. A number counts shots left; the sideways eight means unlimited shots. The thin line under the mark fills as your weapon recovers. If a dash is keeping you from firing, the line turns steel blue. Spend your last round in Mixed and the mark switches to the Blaster. It disappears while you're knocked out.
 
 By default, each fighter starts with four health and one life. A Blaster hit costs one. Grab the upper ammo pack for six Bouncers that bank off terrain and hit for two, or drop down the middle for a 3.5-second shield. Leave the shield pickup before trying to collect it again.
 
