@@ -118,13 +118,18 @@ internal sealed partial class MatchView
     {
         if (menu.Selected.Dial is not { } dial) throw new InvalidOperationException("Missing rule for menu row.");
         float value = menu.Settings[dial];
-        const int center = 1213, left = 917, width = 592, y = 352;
+        const int center = RuleCenter, left = 917, width = 592, y = 352;
         if (game.Paused) Line("On restart", center, 32, 32, 260, Gold, center: true);
+        string reset = $"Default: {GameMenu.RuleValue(dial, dial.Initial)}";
+        if (dial == Dial.Loadout)
+        {
+            LoadoutPreview((int)value, reset);
+            return;
+        }
         Line(menu.Selected.Name.ToUpperInvariant(), center, 100, 62, 645, Paper, true, center: true);
         Line(menu.Selected.Value.ToUpperInvariant(), center, 233, 113, 645,
             value == dial.Initial ? Cyan : Gold, true, center: true);
-        string reset = $"Default: {GameMenu.RuleValue(dial, dial.Initial)}";
-        var (id, hint) = RuleDetail(dial, value);
+        var (id, hint) = RuleDetail(dial);
         if (id != null)
         {
             var mark = new Vector2(center, 381);
@@ -132,7 +137,6 @@ internal sealed partial class MatchView
             DrawRing(mark, 75, 82, 0, 360, 48, Bonus);
             PickupGlyph(id, mark, 60, Bonus);
             Paragraph(hint, center, 576, 627, 38, Paper, 174);
-            if (dial == Dial.Loadout) reset = $"Unlimited ammo   /   {reset}";
             Line(reset, center, 718, 34, 641, Cyan, center: true);
             return;
         }
@@ -151,13 +155,42 @@ internal sealed partial class MatchView
         Paragraph(hint, center, 651, 641, 33, Paper, 214);
     }
 
-    private (string? Id, string Hint) RuleDetail(DialRow dial, float value)
+    private void LoadoutPreview(int selected, string reset)
     {
-        if (dial == Dial.Loadout && value != (int)Loadout.Mixed)
+        const int center = RuleCenter;
+        DrawEllipseLines(center, WheelY, WheelRadiusX, WheelRadiusY, Steel);
+        for (int i = 0; i < LoadoutCount; i++)
         {
-            string id = Weapon.All[(int)value - 1].Id;
-            return (id, ItemTip(id) ?? $"Both fighters use {id}. Switch to Mixed for weapon drops.");
+            var (choice, at, radius) = LoadoutMark(selected, i);
+            bool current = choice == selected;
+            var tint = current ? Ink : Steel;
+            DrawCircleV(at, radius, current ? Gold : Ink);
+            if (choice == (int)Loadout.Mixed)
+                Line("MIX", at.X, at.Y, current ? 51 : 41, 72, tint, true, center: true);
+            else PickupGlyph(Weapon.All[choice - 1].Id, at, current ? 38 : 29, tint);
         }
+
+        bool PacksAt(StationRow station) => menu.Settings.StationFor(station).Respawn > 0;
+        var loadout = (Loadout)selected;
+        var (ammo, hint) = loadout switch
+        {
+            Loadout.Mixed when PacksAt(Station.Ammo) || PacksAt(Station.Crate) || PacksAt(Station.Rack) =>
+                ("Blaster + packs", "Packs run out. Pick one weapon for unlimited ammo."),
+            Loadout.Mixed => ("Weapon packs off",
+                $"{Dial.StartingAmmo.Label}: {menu.Settings[Dial.StartingAmmo]}. Choose one gun for unlimited ammo."),
+            _ => ("Unlimited ammo", ItemTip(Weapon.All[selected - 1].Id) ?? "Both players keep this weapon.")
+        };
+        Courier(new(center - 145, 218), Cyan, 0.86f);
+        Courier(new(center + 145, 218), Pink, 0.86f);
+        Line("BOTH PLAYERS", center, 218, 39, 230, Paper, true, center: true);
+        Line(menu.Selected.Value.ToUpperInvariant(), center, 308, 85, 437, Gold, true, center: true);
+        Line(ammo, center, 388, 38, 378, Paper, center: true);
+        Paragraph(hint, center, 614, 627, 38, Paper, 138);
+        Line(loadout == Loadout.Mixed ? reset : $"No weapon packs   /   {reset}", center, 718, 34, 641, Cyan, center: true);
+    }
+
+    private (string? Id, string Hint) RuleDetail(DialRow dial)
+    {
         // Preflight binds a station choice's unit to its station ID, not its display label.
         foreach (var station in Station.All)
         {
