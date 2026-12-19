@@ -29,8 +29,7 @@ internal sealed partial class MatchView
         var tint = GetColor(player.Seat.Tint);
         float width = compact ? 34 : 54;
         Strip(x - width / 2 - 3, y - 16, width, 32, 6, tint);
-        string label = Label(player);
-        Text(label, x, y - 1, label.Length > 2 ? (compact ? 24 : 28) : 34, Ink, true);
+        Line(Label(player), x, y - 1, 34, width - 4, Ink, true, center: true);
     }
 
     private static void Express(Vector2 center, Color color, int direction = 1)
