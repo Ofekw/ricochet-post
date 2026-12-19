@@ -37,6 +37,18 @@ internal sealed partial class StageView : IDisposable
     {
         this.arena = arena;
         map = NewTarget(Math.Max(ScreenSize.Width, 4 * SkyWidth), SkyTop + SkyHeight);
+        BeginTextureMode(map);
+        ClearBackground(Color.Blank);
+        if (arena.Texture is { } file) PaintInstalledMap(file);
+        else PaintYard();
+        PaintChips();
+        PaintTrim();
+        PaintDistricts();
+        EndTextureMode();
+    }
+
+    private void PaintInstalledMap(string mapFile)
+    {
         var textures = new Dictionary<string, Texture2D>();
         Texture2D Load(string file)
         {
@@ -67,12 +79,10 @@ internal sealed partial class StageView : IDisposable
         }
 
         // Bake the actual PMS triangles and scenery once, only in GPU memory.
-        var ground = Load(arena.Texture);
+        var ground = Load(mapFile);
         SetTextureWrap(ground, TextureWrap.Repeat);
         foreach (var prop in arena.Scenery) Load(prop.File);
         var relief = StoneRelief();
-        BeginTextureMode(map);
-        ClearBackground(Color.Blank);
         BeginScissorMode(0, 0, ScreenSize.Width, ScreenSize.Height);
         Props(0);
         Props(1);
@@ -96,10 +106,7 @@ internal sealed partial class StageView : IDisposable
         BeginBlendMode(BlendMode.AlphaPremultiply);
         DrawTexture(relief, 0, 0, Color.White);
         EndBlendMode();
-        PaintChips();
-        PaintTrim();
-        PaintDistricts();
-        EndTextureMode();
+        Rlgl.DrawRenderBatchActive();
         UnloadTexture(relief);
         foreach (var texture in textures.Values) UnloadTexture(texture);
     }
@@ -117,13 +124,13 @@ internal sealed partial class StageView : IDisposable
     {
         int cell = TerrainGrid.Cell;
         DrawDistrict(clock);
-        if (selecting)
+        if (selecting && !arena.IsStandalone)
         {
             trackedGround = null;
             DrawTextureRec(map.Texture, Source(0, 0, ScreenSize.Width, ScreenSize.Height), Vector2.Zero, Color.White);
             return;
         }
-        // Blit intact spans from the PMS texture using exactly the same mask as collision.
+        // Blit intact spans with exactly the same mask as collision, including in the yard postcard.
         for (int row = 0; row < TerrainGrid.Rows; row++)
         {
             int y = row * cell;
@@ -178,7 +185,7 @@ internal sealed partial class StageView : IDisposable
         var image = GenImageColor(frame.Width, frame.Height, Color.Blank);
         var texture = LoadTextureFromImage(image);
         UnloadImage(image);
-        if (!IsTextureValid(texture)) throw new InvalidDataException("Unable to upload a JJ2 frame to the display.");
+        if (!IsTextureValid(texture)) throw new InvalidDataException("Unable to upload a sprite frame to the display.");
         UpdateTexture(texture, mask ? Array.ConvertAll(frame.Pixels, p => p.A == 0 ? Color.Blank : Color.White) : frame.Pixels);
         frames.Add((frame, mask), texture);
         return texture;
