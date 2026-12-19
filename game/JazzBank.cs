@@ -56,8 +56,22 @@ public sealed class JazzBank
         return palette;
     }
 
+    internal static JazzBank CreateOriginal()
+    {
+        var bank = new JazzBank();
+        foreach (var fighter in Fighter.All)
+        foreach (var pose in Pose.All)
+            bank.clips.Add((fighter.Set, pose.Index), OriginalSprites.Courier(fighter.Set, pose));
+        foreach (var art in Art.All)
+            bank.clips.Add((art.Set, art.Index), OriginalSprites.Icon(art));
+        foreach (var sample in Sample.All)
+            bank.waves.Add(sample, MonoWave.Synthesize(sample));
+        return bank;
+    }
+
     public static JazzBank Load(GameFiles files)
     {
+        if (files.IsStandalone) return CreateOriginal();
         var source = Archive.Sprites;
         var palette = ReadPalette(files.Require(source.Companion, source.Palette));
         using var file = new BinaryReader(File.OpenRead(files.Require(source.Companion, source.Library)));
