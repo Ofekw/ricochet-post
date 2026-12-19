@@ -82,7 +82,9 @@ Dig through the right deck to reach the upper-right ward. **Tide** blocks one hi
 
 Take your rival's last life to score. Terrain damage lasts between lives, then the arena rebuilds for the next point. A simultaneous last-life knockout scores nothing: replay on the roof, then on split steel ledges across the screen edge if you tie again. Players swap ends after each scored point, even across rematches.
 
-First to five points wins by default. **Esc / Start** pauses or resumes. **Resume** keeps the score and current rules. **Restart match** starts at 0-0 with your edits. After a win, **Rematch** keeps the map and **New map + rematch** rolls a fresh one. Both keep the fighters and apply the latest rules. If you changed the target, highlight a restart or rematch to see the new target below the current score.
+First to five points wins by default. **Esc / Start** pauses or resumes. **Resume** keeps the score and current rules. If you hold fire while paused and resume with a different button, your Pin stays charged or your Cluster stays in flight. A key or click used to resume won't fire until you release it and press again.
+
+**Restart match** starts at 0-0 with your edits. After a win, **Rematch** keeps the map and **New map + rematch** rolls a fresh one. Both keep the fighters and apply the latest rules. If you changed the target, highlight a restart or rematch to see the new target below the current score.
 
 **F11** toggles fullscreen, **M** toggles sound and **F8** during a fight saves just the game image under `captures` beside the executable.
 

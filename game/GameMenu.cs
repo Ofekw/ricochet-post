@@ -27,6 +27,7 @@ public sealed class GameMenu
     private int digits;
     private int seedIndex;
     private Controls heldOne, heldTwo;
+    private FireButton blockedFire;
     private Controls? pendingOne, pendingTwo;
     private float remaining;
     public Duel Match { get; }
@@ -65,7 +66,14 @@ public sealed class GameMenu
         Show(MenuPage.Home);
     }
 
-    public void Navigate(MenuKey key, Controls one = default, Controls two = default)
+    // Filter each physical button before combining it with the pad or applying mouse aim.
+    public FireButton FilterFire(FireButton down)
+    {
+        blockedFire &= down;
+        return down & ~blockedFire;
+    }
+
+    public void Navigate(MenuKey key, Controls one = default, Controls two = default, FireButton fire = default)
     {
         bool wasPaused = Page == MenuPage.Pause;
         digits = 0;
@@ -99,7 +107,11 @@ public sealed class GameMenu
         }
         else if (Selected.Adjustable) Selected.Adjust(key == MenuKey.Right ? 1 : -1);
         else return;
-        if (wasPaused && Page == MenuPage.Play) (heldOne, heldTwo) = (one, two);
+        if (wasPaused && Page == MenuPage.Play)
+        {
+            (heldOne, heldTwo) = (one, two);
+            blockedFire |= fire;
+        }
         Click?.Invoke();
     }
 

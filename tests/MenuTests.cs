@@ -365,6 +365,36 @@ public class MenuTests
     }
 
     [Theory]
+    [InlineData(400, 250)]
+    [InlineData(1400, 850)]
+    public void ClickingOutOfPauseKeepsAHeldPinTracking(int x, int y)
+    {
+        var menu = LocalFight(Loadout.PinOnly);
+        var held = new Controls(Aim: Vector2.UnitX, Fire: true);
+        menu.PlayFrame(Duel.Step, held, default);
+        var charge = menu.Match.One.Charge;
+        menu.Pause();
+        Assert.True(MenuInput.Point(menu, new(x, y), click: true));
+        Assert.Equal(MenuPage.Play, menu.Page);
+
+        Assert.Equal(FireButton.KeyOne, menu.FilterFire(FireButton.KeyOne | FireButton.Mouse));
+        menu.PlayFrame(Duel.Step, held with { Aim = -Vector2.UnitY }, default);
+        Assert.Empty(menu.Match.Shots);
+        Assert.True(menu.Match.One.Charge > charge);
+        Assert.Equal(-Vector2.UnitY, menu.Match.One.Aim);
+
+        menu.Pause();
+        menu.Navigate(MenuKey.Back);
+        var active = menu.FilterFire(FireButton.Mouse);
+        menu.PlayFrame(Duel.Step, new(Fire: active != FireButton.None), default);
+        var pin = Assert.Single(menu.Match.Shots);
+        Assert.Equal(-Vector2.UnitY, Vector2.Normalize(pin.Velocity));
+
+        menu.FilterFire(FireButton.None);
+        Assert.Equal(FireButton.Mouse, menu.FilterFire(FireButton.Mouse));
+    }
+
+    [Theory]
     [InlineData(MenuKey.Accept)]
     [InlineData(MenuKey.Back)]
     public void ResumeDoesNotSpendTheSameButtonPressInTheFight(MenuKey key)

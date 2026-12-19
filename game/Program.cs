@@ -75,6 +75,7 @@ internal static class Program
             if (!focused) menu.Pause();
             else
             {
+                var buttons = menu.FilterFire(Couch.FireDown());
                 if (IsKeyPressed(keys.Fullscreen)) menu.Fullscreen = !menu.Fullscreen;
                 if (IsKeyPressed(keys.Mute)) menu.Muted = !menu.Muted;
                 if (menu.Items.Count > 0)
@@ -90,8 +91,8 @@ internal static class Program
                 else
                 {
                     var mouse = StageView.MouseWorld(GetMousePosition(), MatchView.Viewport);
-                    var first = couch.Read(game.One, game.Phase, mouse, solo);
-                    var second = solo ? default : couch.Read(game.Two, game.Phase, mouse);
+                    var first = couch.Read(game.One, game.Phase, mouse, buttons, solo);
+                    var second = solo ? default : couch.Read(game.Two, game.Phase, mouse, buttons);
                     if (menu.Page == MenuPage.Fighters) menu.Tick(first, second);
                     else menu.PlayFrame(dt, first, second);
                 }

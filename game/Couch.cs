@@ -5,6 +5,9 @@ using static RicochetPost.Sheets;
 
 namespace RicochetPost;
 
+[Flags]
+public enum FireButton { None = 0, KeyOne = 1, KeyTwo = 2, Mouse = 4 }
+
 public readonly record struct Couch(int FirstPad, int SecondPad)
 {
     public static Couch Detect(bool solo = false)
@@ -45,7 +48,14 @@ public readonly record struct Couch(int FirstPad, int SecondPad)
         return OnPad(FirstPad) ?? OnPad(SecondPad);
     }
 
-    public Controls Read(Player player, Phase phase, Vector2 mouseWorld, bool solo = false)
+    internal static FireButton FireKeys(bool one, bool two) =>
+        (one ? FireButton.KeyOne : 0) | (two ? FireButton.KeyTwo : 0);
+
+    public static FireButton FireDown() =>
+        FireKeys(IsKeyDown(Seat.One.Fire), IsKeyDown(Seat.Two.Fire)) |
+        (IsMouseButtonDown(MouseButton.Left) ? FireButton.Mouse : 0);
+
+    public Controls Read(Player player, Phase phase, Vector2 mouseWorld, FireButton buttons, bool solo = false)
     {
         var keys = player.Seat;
         int slot = keys == Seat.One ? FirstPad : SecondPad;
@@ -66,7 +76,8 @@ public readonly record struct Couch(int FirstPad, int SecondPad)
                 || Tap(pad.Jump) || Tap(pad.Fire) || Tap(pad.Trigger);
             return new(move, Fire: ready, Back: Tap(pad.Back) || IsKeyPressed(keys.Jump));
         }
-        bool fire = IsKeyDown(keys.Fire) || Held(pad.Fire) || Held(pad.Trigger)
+        bool fire = (buttons & (keys == Seat.One ? FireButton.KeyOne : FireButton.KeyTwo)) != 0
+            || Held(pad.Fire) || Held(pad.Trigger)
             || Axis(GamepadAxis.RightTrigger) > 0.5f;
         bool jump = IsKeyDown(keys.Jump) || Held(pad.Jump) || Held(pad.AltJump);
         bool dash = IsKeyDown(keys.Dash) || Held(pad.Dash) || (keys.Mouse && IsMouseButtonDown(MouseButton.Right));
@@ -74,7 +85,7 @@ public readonly record struct Couch(int FirstPad, int SecondPad)
         if (aim.LengthSquared() < pad.DeadZone * pad.DeadZone) aim = Vector2.Zero;
         if (IsKeyDown(keys.Up) || Held(GamepadButton.LeftFaceUp)) aim = new(move, -1);
         if (IsKeyDown(keys.Down) || Held(GamepadButton.LeftFaceDown)) aim = new(move, 1);
-        if (keys.Mouse && IsMouseButtonDown(MouseButton.Left))
+        if (keys.Mouse && (buttons & FireButton.Mouse) != 0)
         {
             fire = true;
             aim = mouseWorld - player.Muzzle;
@@ -106,7 +117,7 @@ public sealed class MenuInput
             foreach (var key in prompts)
             {
                 if (!Inside(MenuLayout.Prompt(menu, key))) continue;
-                menu.Navigate(key, new(Fire: true));
+                menu.Navigate(key, fire: FireButton.Mouse);
                 return true;
             }
         }
@@ -122,7 +133,7 @@ public sealed class MenuInput
                 : menu.Selected.Adjustable && Inside(MenuLayout.Arrow(menu, row, true)) ? MenuKey.Right
                 : MenuKey.Accept;
             if (menu.Page == MenuPage.Rules && action == MenuKey.Accept) return true;
-            menu.Navigate(action, new(Fire: true));
+            menu.Navigate(action, fire: FireButton.Mouse);
             return true;
         }
         return false;
@@ -140,11 +151,12 @@ public sealed class MenuInput
             menu.Navigate(MenuKey.Back, new(Dash: backOne), new(Dash: backTwo));
             return;
         }
-        var one = new Controls(Jump: Couch.Pressed(couch.FirstPad, pad.Jump), Fire: IsKeyPressed(Seat.One.Fire));
-        var two = new Controls(Jump: Couch.Pressed(couch.SecondPad, pad.Jump), Fire: IsKeyPressed(Seat.Two.Fire));
-        if (one.Fire || one.Jump || two.Fire || two.Jump)
+        var fire = Couch.FireKeys(IsKeyPressed(Seat.One.Fire), IsKeyPressed(Seat.Two.Fire));
+        var one = new Controls(Jump: Couch.Pressed(couch.FirstPad, pad.Jump));
+        var two = new Controls(Jump: Couch.Pressed(couch.SecondPad, pad.Jump));
+        if (fire != 0 || one.Jump || two.Jump)
         {
-            menu.Navigate(MenuKey.Accept, one, two);
+            menu.Navigate(MenuKey.Accept, one, two, fire);
             return;
         }
         if (IsKeyPressed(nav.Shuffle) || couch.Pressed(nav.PadShuffle))
