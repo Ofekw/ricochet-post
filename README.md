@@ -4,6 +4,8 @@ Fire off the right edge of Dispatch Yard and watch the left.
 
 On **Windows x64**, extract `RicochetPost.exe` from the ZIP and double-click it. You can move that one file to another PC. It includes the runtime, raylib, a built-in pixel font and the game's original art and sounds. No installer, launcher, game folders or .NET installation needed. Windows needs a writable temporary directory for the native library cache.
 
+The executable carries its dependency licenses. To read them, run `.\RicochetPost.exe --notices .\notices.txt` in PowerShell with a new file name. This is optional and does not start the game.
+
 Choose **Solo** to practice or **Local 2P** for a shared-screen duel. On Solo, press left or right to choose **Easy**, **Hard** or **Cracked**. Open Solo to pick a **CPU fighter** and confirm the difficulty. No server or online matchmaking is involved.
 
 Pick Kite or Stamp. Both players can pick the same fighter. On the gold **Lock in** ribbon, press **F** for P1, **Enter** for P2 or **A** on a controller. A check and **Ready** confirm your pick. While waiting for the other player, press your jump key or controller **B** to change it. Back from fighter selection returns to the option that opened it.

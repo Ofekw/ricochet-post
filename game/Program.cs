@@ -18,6 +18,12 @@ internal static class Program
         var screen = Screen.Shared;
         try
         {
+            if (args is ["--notices", ..])
+            {
+                if (args.Length != 2) throw new ArgumentException("--notices needs a new text file name.");
+                WriteNotices(args[1]);
+                return 0;
+            }
             if (playtest && args.Length < 2) throw new ArgumentException("--playtest needs a capture directory.");
             bool scripted = playtest && args.Length > 2 && args[2] == "--replay";
             if (scripted && args.Length < 4) throw new ArgumentException("--replay needs a JSON input file.");
@@ -60,6 +66,23 @@ internal static class Program
             if (!playtest) MessageBox(IntPtr.Zero, e.Message, screen.Title, 0x10);
             return 1;
         }
+    }
+
+    private static void WriteNotices(string path)
+    {
+        var app = typeof(Program).Assembly;
+        using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+        void Copy(string name)
+        {
+            using var source = app.GetManifestResourceStream(name) ?? throw new InvalidDataException($"Missing {name}.");
+            source.CopyTo(output);
+            output.Write("\r\n\r\n"u8);
+        }
+        Copy("Notices.Raylib");
+        if (app.GetManifestResourceInfo("Notices.Runtime") == null) return; // Framework-dependent build.
+        output.Write(".NET runtime\r\n\r\n"u8);
+        Copy("Notices.Runtime");
+        Copy("Notices.RuntimeDependencies");
     }
 
     private static void Play(GameMenu menu, MatchView view, MatchAudio audio)

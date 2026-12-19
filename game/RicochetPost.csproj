@@ -17,7 +17,19 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Raylib-cs" Version="7.0.2" />
+    <EmbeddedResource Include="THIRD-PARTY-NOTICES.txt" LogicalName="Notices.Raylib" />
   </ItemGroup>
+  <Target Name="EmbedRuntimeNotices" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolveFrameworkReferences"
+          Condition="'$(SelfContained)' == 'true'">
+    <PropertyGroup>
+      <RuntimeNoticeDir>@(ResolvedRuntimePack->WithMetadataValue('FrameworkName', 'Microsoft.NETCore.App')->'%(PackageDirectory)')</RuntimeNoticeDir>
+    </PropertyGroup>
+    <Error Condition="'$(RuntimeNoticeDir)' == ''" Text="Cannot locate the bundled .NET runtime's notices." />
+    <ItemGroup>
+      <EmbeddedResource Include="$(RuntimeNoticeDir)\LICENSE.TXT" LogicalName="Notices.Runtime" />
+      <EmbeddedResource Include="$(RuntimeNoticeDir)\THIRD-PARTY-NOTICES.TXT" LogicalName="Notices.RuntimeDependencies" />
+    </ItemGroup>
+  </Target>
   <Target Name="CheckAndCompileSheets" BeforeTargets="PrepareForBuild">
     <PropertyGroup>
       <Preflight>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '..', 'tools', 'preflight.mjs'))</Preflight>
