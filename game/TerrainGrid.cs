@@ -19,8 +19,9 @@ internal sealed class TerrainGrid
     public int EastRoof { get; private set; }
     public int BonusPlatform { get; private set; }
 
-    public TerrainGrid(int seed = 0)
+    public TerrainGrid(int seed, bool standalone)
     {
+        if (standalone) Array.Fill(tiles, Tile.Open);
         foreach (var passage in Passage.All)
         {
             bool across = passage.Horizontal;
@@ -36,6 +37,7 @@ internal sealed class TerrainGrid
             }
         }
         if (seed != 0) Generate(seed);
+        if (standalone) DispatchYard(seed == 0);
         // Stagger the permanent landings so a shaft can wrap without becoming an infinite fall.
         foreach (var ledge in Landing.All)
         {
@@ -48,6 +50,48 @@ internal sealed class TerrainGrid
             for (int x = left; x < right; x++) SetTile(x, row, Tile.Steel);
         }
         original = (Tile[])tiles.Clone();
+    }
+
+    private void DispatchYard(bool original)
+    {
+        void Pair(int x, int row, int width, int height, Tile tile = Tile.Map)
+        {
+            Fill(x, row, width, height, tile);
+            Fill(Columns - x - width, row, width, height, tile);
+        }
+
+        int shaft = Passage.WestDrop.Offset / Cell;
+        int gate = Passage.Runway.Offset / Cell;
+        int deck = Landing.WestEnd.Y / Cell;
+        int foot = Landing.WestFoot.Y / Cell;
+        int bay = Landing.Basin.X / Cell;
+        int floor = Landing.Basin.Y / Cell;
+        int mid = Columns / 2;
+
+        // Three framing gantries. The two chutes stay open through both seams.
+        Pair(0, 0, shaft, 4);
+        Pair(0, 4, 14, 2);
+        Pair(0, 6, 10, 4);
+        Pair(0, 10, 6, gate - 10);
+        Fill(bay, 0, Columns - 2 * bay, 4, Tile.Map);
+        Pair(bay, 4, 4, Landing.WestCatch.Y / Cell - 4);
+        Pair(0, deck + 1, 10, foot - deck - 1);
+        Pair(0, foot, Landing.WestFoot.X / Cell, 1);
+        Pair(0, foot + 1, shaft, Rows - foot - 1);
+        Fill(bay, floor + 1, Landing.Basin.Width / Cell, Rows - floor - 1, Tile.Map);
+        if (!original) return;
+
+        // Counter, outfeed shelves and two belts with single-layer tear-outs over the chutes.
+        int counter = deck - 10;
+        WestRoof = (counter - 2) * Cell;
+        EastRoof = BonusPlatform = counter * Cell;
+        Pair(mid - 16, counter - 2, 8, 2, Tile.Brick);
+        Fill(mid - 16, counter, 32, 1, Tile.Brick);
+        Fill(mid - 4, counter + 1, 8, 1, Tile.Brick);
+        Pair(6, counter - 3, 10, 2, Tile.Brick);
+        Pair(0, deck, mid - 6, 1, Tile.Deck);
+        Pair(10, deck + 1, shaft - 10, 2, Tile.Brick);
+        Pair(bay, deck + 1, mid - bay - 6, 1, Tile.Brick);
     }
 
     private void Fill(int x, int y, int width, int height, Tile type)
@@ -65,7 +109,7 @@ internal sealed class TerrainGrid
         int Roll(int min, int max) => random.Next(min / Cell, max / Cell + 1);
         int inset = spec.Inset / Cell, mid = Columns / 2;
         int deck = (Passage.Runway.Offset + Passage.Runway.Span) / Cell;
-        // Keep the real PMS shell, drop shafts, and outer runways. Cut a new arena inside.
+        // Replace only the interior, keeping the drop shafts and outer runways.
         Fill(inset, spec.Ceiling / Cell, Columns - 2 * inset, (spec.Floor - spec.Ceiling) / Cell, Tile.Open);
 
         int left = Roll(spec.HighRoof, spec.LowRoof);

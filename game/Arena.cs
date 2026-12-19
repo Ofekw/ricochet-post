@@ -71,15 +71,26 @@ public sealed class Arena
         return best;
     }
 
-    public required Color SkyTop { get; init; }
-    public required Color SkyBottom { get; init; }
-    public required string Texture { get; init; }
+    public Color SkyTop { get; }
+    public Color SkyBottom { get; }
+    public string? Texture { get; }
+    internal bool IsStandalone => Texture is null;
     public List<Triangle> Terrain { get; } = [];
     public List<Prop> Scenery { get; } = [];
-    internal TerrainGrid Ground { get; private set; } = new();
+    internal TerrainGrid Ground { get; private set; }
     public int Seed { get; private set; }
     private readonly List<(Vector2 Center, float Radius)> cover = [];
     private readonly List<(int Kind, Vector2 Position)> starts = [];
+
+    private Arena(string? texture, Color skyTop, Color skyBottom)
+    {
+        Texture = texture;
+        SkyTop = skyTop;
+        SkyBottom = skyBottom;
+        Ground = new TerrainGrid(0, IsStandalone);
+    }
+
+    internal static Arena CreateOriginal() => new(null, new(42, 36, 98), new(21, 28, 65));
 
     public void SelectMap(int seed)
     {
@@ -89,7 +100,7 @@ public sealed class Arena
             Ground.Restore();
             return;
         }
-        var next = new TerrainGrid(seed);
+        var next = new TerrainGrid(seed, IsStandalone);
         foreach (var t in Terrain)
             if (t.Solid) next.Add(t.A.Position, t.B.Position, t.C.Position);
         Ground = next;
@@ -98,6 +109,17 @@ public sealed class Arena
 
     public Vector2 Start(SeatRow seat, bool roof = false)
     {
+        if (IsStandalone)
+        {
+            bool west = seat == Seat.One;
+            // A straight cut under either launch leads to its own rack. On a
+            // draw, stagger the replay on the two tiers of the sorting counter.
+            int pad = Seed == 0 ? (west ? -10 : 6) : (west ? -9 : 9);
+            float x = roof ? Size.X / 2 + pad * TerrainGrid.Cell
+                : StationX(west ? Landing.WestCatch : Landing.EastCatch);
+            int floor = roof ? (west ? Ground.WestRoof : Ground.EastRoof) : Landing.WestEnd.Y;
+            return Origin + new Vector2(x, floor - Motion.Arena.Radius - 2);
+        }
         var point = FindSpawn(0, roof ? seat.RoofSpawn : seat.Spawn);
         if (Seed == 0) return point;
         if (!roof)
@@ -111,6 +133,14 @@ public sealed class Arena
         return point with { Y = Origin.Y + platform - Motion.Arena.Radius - 2 };
     }
 
+    private static float StationX(LandingRow ledge)
+    {
+        // Split starts sit one radius from the edge. Four cells leave both drops beyond max reach.
+        bool fromLeft = ledge == Landing.WestCatch || ledge == Landing.EastEnd;
+        float inset = Motion.Arena.Radius + 4 * TerrainGrid.Cell;
+        return ledge.X + (fromLeft ? inset : ledge.Width - inset);
+    }
+
     public Vector2 Bonus(PickupRow pickup)
     {
         LandingRow? platform = pickup.Station.Id switch
@@ -121,13 +151,11 @@ public sealed class Arena
             nameof(Station.Ward) => Landing.EastCatch,
             _ => null
         };
-        if (platform is { } ledge)
+        if (platform is { } ledge) return Origin + new Vector2(StationX(ledge), ledge.Y - 32);
+        if (IsStandalone)
         {
-            // Trade starts sit one radius from these edges. Leave four cells to either drop, beyond max reach.
-            bool fromLeft = ledge == Landing.WestCatch || ledge == Landing.EastEnd;
-            float inset = Motion.Arena.Radius + 4 * TerrainGrid.Cell;
-            float x = ledge.X + (fromLeft ? inset : ledge.Width - inset);
-            return Origin + new Vector2(x, ledge.Y - 32);
+            int y = pickup.Station.Id == nameof(Station.Ammo) ? Ground.BonusPlatform : Landing.Basin.Y;
+            return Origin + new Vector2(Size.X / 2, y - 32);
         }
         var point = FindSpawn(pickup.SpawnKind, 0);
         if (Seed == 0) return point;
@@ -138,7 +166,7 @@ public sealed class Arena
     {
         if (trades < 2) return Start(seat, roof: trades == 1);
         // After two trades, duel across the seam on steel so neither fighter drops
-        // behind a catch platform. Vary the direction to share Arena 3's shorter tunnel.
+        // behind a catch platform. Alternate which shaft starts high.
         bool highWest = (Seed + trades) % 2 == 0;
         var ledge = seat == Seat.One
             ? (highWest ? Landing.WestCatch : Landing.EastCatch)
@@ -176,6 +204,7 @@ public sealed class Arena
 
     public static Arena Load(GameFiles files)
     {
+        if (files.IsStandalone) return CreateOriginal();
         var stage = Rules.Duel.Stage;
         using var input = new BinaryReader(File.OpenRead(files.Require(stage.Host, stage.Map)));
         void Skip(int bytes) => input.BaseStream.Seek(bytes, SeekOrigin.Current);
@@ -217,7 +246,7 @@ public sealed class Arena
 
         if (input.ReadInt32() != stage.Version) throw new InvalidDataException($"Unsupported PMS version in {stage.Map}.");
         Skip(39);
-        var arena = new Arena { Texture = ImagePath(24, stage.Textures), SkyTop = Bgra(), SkyBottom = Bgra() };
+        var arena = new Arena(ImagePath(24, stage.Textures), Bgra(), Bgra());
         Skip(12);
         int polygons = Count(5000);
         for (int i = 0; i < polygons; i++)
