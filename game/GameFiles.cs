@@ -29,6 +29,8 @@ public sealed class GameFiles
                 throw new ArgumentException($"Missing {game.Title}. Supply {game.Option} <folder>.");
         }
         foreach (var game in Game.All) files.Require(game, game.Marker);
+        // The mixer can be unavailable, but an explicit private source must still be complete.
+        foreach (var cue in Cue.All) files.Require(cue.Game, cue.File);
         return files;
     }
 

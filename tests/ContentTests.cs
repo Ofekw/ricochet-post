@@ -26,6 +26,24 @@ public class ContentTests
     }
 
     [Fact]
+    public void ExplicitLaunchDetectsMissingCuesBeforeOpeningAnAudioDevice()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            foreach (var game in Game.All) File.WriteAllBytes(Path.Combine(folder.FullName, game.Marker), []);
+            var missing = Assert.Throws<FileNotFoundException>(() =>
+                GameFiles.Open(["--soldat", folder.FullName, "--jj2", folder.FullName]));
+            Assert.Contains(missing.FileName, Cue.All.Select(c => Path.Combine(folder.FullName, c.File)));
+        }
+        finally
+        {
+            foreach (var game in Game.All) File.Delete(Path.Combine(folder.FullName, game.Marker));
+            folder.Delete();
+        }
+    }
+
+    [Fact]
     public void EveryStandaloneSoundHasDistinctPlayableAudio()
     {
         var waves = Cue.All.Select(MonoWave.Synthesize)
