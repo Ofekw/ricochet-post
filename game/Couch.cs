@@ -105,9 +105,12 @@ public sealed class MenuInput
         bool Inside(Rectangle area) => point.X >= area.X && point.X < area.X + area.Width
             && point.Y >= area.Y && point.Y < area.Y + area.Height;
         if (menu.Items.Count == 0) return false;
+        bool wheelOpen = menu.Page == MenuPage.Rules && menu.Selected.Dial == Dial.Loadout;
+        // The path from the loadout row to the wheel can cross other rules.
+        if (wheelOpen && !click) return false;
         if (click)
         {
-            if (menu.Page == MenuPage.Rules && menu.Selected.Dial == Dial.Loadout)
+            if (wheelOpen)
             {
                 int selected = (int)menu.Settings[Dial.Loadout];
                 for (int i = 0; i < MenuLayout.LoadoutCount; i++)

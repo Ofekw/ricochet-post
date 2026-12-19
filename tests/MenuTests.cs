@@ -128,10 +128,12 @@ public class MenuTests
         int clicks = 0;
         menu.Click += () => clicks++;
 
-        // The same spot shows Rime from Mixed, then Drill from Rime.
+        // Moving from Weapon types to Rime crosses Starting Bouncers.
+        Assert.False(MenuInput.Point(menu, new(600, 240), click: false));
         Assert.True(MenuInput.Point(menu, new(1468, 382), click: true));
         Assert.Equal(Loadout.RimeOnly, (Loadout)menu.Settings[Dial.Loadout]);
         Assert.Equal(1, clicks);
+        // The same spot now shows Drill.
         Assert.True(MenuInput.Point(menu, new(1468, 382), click: true));
         Assert.Equal(Loadout.DrillOnly, (Loadout)menu.Settings[Dial.Loadout]);
         Assert.True(MenuInput.Point(menu, new(1395, 458), click: true));

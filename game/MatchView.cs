@@ -339,7 +339,7 @@ internal sealed partial class MatchView : IDisposable
         else
         {
             ChoiceIcon(Choice.Done, new(x - (pad ? 40 : 232), 702), tint);
-            Line("READY", x - (pad ? 6 : 185), 702, 54, pad ? 103 : 165, tint, true);
+            Line("READY", x - (pad ? 6 : 185), 702, 54, pad ? 103 : 120, tint, true);
             Keycap(x + (pad ? 137 : 25), 702, 145, pad ? Button(Buttons.Back) : Key(seat.Jump), pad);
             Line("Change", x + (pad ? 178 : 116), 702, 34, 137, Paper);
         }
