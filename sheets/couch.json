@@ -10,7 +10,7 @@
     "Shared": { "Title": "Ricochet Post", "Width": 1600, "Height": 900, "WindowWidth": 1280, "WindowHeight": 720, "FrameLimit": 120, "SpriteScale": 1.38, "Flash": 0.12, "Trail": 0.24 }
   },
   "Style": {
-    "Arena": { "Ink": "091431", "Paper": "EEFAFF", "Bonus": "C3FC79", "Route": "FFD36B", "Steel": "A5C4E1", "Brick": "DA7347", "DisplayFont": "impact.ttf", "TextFont": "consolab.ttf" }
+    "Arena": { "Ink": "091431", "Paper": "EEFAFF", "Bonus": "C3FC79", "Route": "FFD36B", "Steel": "A5C4E1", "Brick": "DA7347" }
   },
   "Hotkey": {
     "Shared": { "Pause": "Escape", "Lobby": "Backspace", "Fullscreen": "F11", "Mute": "M", "Capture": "F8" }

@@ -1,7 +1,7 @@
 {
   "Fighter": {
-    "Jazz": { "Name": "Jazz", "Set": 54, "Ability": "HELICOPTER", "Hint": "Hold jump to glide", "AirPose": "Glide", "GlideLimit": 125, "ExtraImpulse": 0 },
-    "Spaz": { "Name": "Spaz", "Set": 85, "Ability": "DOUBLE JUMP", "Hint": "Tap jump again in air", "AirPose": "Tuck", "GlideLimit": 0, "ExtraImpulse": 940 }
+    "Jazz": { "Name": "Kite", "Set": 54, "Ability": "GLIDER", "Hint": "Hold jump to glide", "AirPose": "Glide", "GlideLimit": 125, "ExtraImpulse": 0 },
+    "Spaz": { "Name": "Stamp", "Set": 85, "Ability": "SPRING JUMP", "Hint": "Tap jump again in midair", "AirPose": "Tuck", "GlideLimit": 0, "ExtraImpulse": 940 }
   },
   "Motion": {
     "Arena": { "TickHz": 120, "Radius": 22, "MuzzleLift": 6, "Gravity": 2150, "Jump": 1080, "Run": 435, "Acceleration": 3600, "AirControl": 2350, "FallLimit": 1150, "Grace": 0.12, "Buffer": 0.12, "GroundSlope": 0.56 }

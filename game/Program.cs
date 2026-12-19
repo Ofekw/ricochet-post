@@ -184,7 +184,7 @@ internal static class Program
             Capture("glide");
         }
         if (!game.Shots.Any(s => s.Weapon == Weapon.Bouncer && s.Bounces > 0))
-            throw new InvalidOperationException("Replay missed the Arena 3 bank shot.");
+            throw new InvalidOperationException("Replay missed the opening bank shot.");
         Capture("ricochet");
 
         Start();

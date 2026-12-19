@@ -30,7 +30,7 @@ const schema = {
   Seat: { Label: 'text', Tint: 'color', First: 'Fighter', Spawn: 'index', RoofSpawn: 'index', Left: 'key', Right: 'key', Up: 'key', Down: 'key', Jump: 'key', Fire: 'key', Dash: 'key', Mouse: 'bool' },
   Pad: { DeadZone: 'unit', Jump: 'button', AltJump: 'button', Fire: 'button', Trigger: 'button', Dash: 'button', Back: 'button', Start: 'button' },
   Screen: { Title: 'text', Width: 'count', Height: 'count', WindowWidth: 'count', WindowHeight: 'count', FrameLimit: 'count', SpriteScale: 'positive', Flash: 'positive', Trail: 'positive' },
-  Style: { Ink: 'color', Paper: 'color', Bonus: 'color', Route: 'color', Steel: 'color', Brick: 'color', DisplayFont: 'path', TextFont: 'path' },
+  Style: { Ink: 'color', Paper: 'color', Bonus: 'color', Route: 'color', Steel: 'color', Brick: 'color' },
   Hotkey: { Pause: 'key', Lobby: 'key', Fullscreen: 'key', Mute: 'key', Capture: 'key' }
 };
 

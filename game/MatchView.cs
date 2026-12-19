@@ -15,8 +15,7 @@ internal sealed partial class MatchView : IDisposable
     private static readonly Color Paper = GetColor(Style.Arena.Paper);
     private static readonly Color Bonus = GetColor(Style.Arena.Bonus);
     private static readonly Color Gold = GetColor(Style.Arena.Route);
-    private readonly Font display = Typeface(Style.Arena.DisplayFont, 132);
-    private readonly Font small = Typeface(Style.Arena.TextFont, 40);
+    private readonly Font font = GetFontDefault();
     private readonly RenderTexture2D surface = NewTarget();
     private readonly List<(Vector2 At, Player Player, float Born, ImpactKind Kind, ContactStroke Stroke, float Blast)> sparks = [];
     private readonly Arena arena;
@@ -61,26 +60,8 @@ internal sealed partial class MatchView : IDisposable
         }
     }
 
-    private static Font Typeface(string file, int size)
-    {
-        string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), file);
-        if (File.Exists(path))
-        {
-            var characters = Enumerable.Range(32, 'z' - 31).ToArray();
-            var font = LoadFontEx(path, size, characters, characters.Length);
-            if (IsFontValid(font) && font.Texture.Id != GetFontDefault().Texture.Id)
-            {
-                SetTextureFilter(font.Texture, TextureFilter.Bilinear);
-                return font;
-            }
-        }
-        Console.Error.WriteLine($"Optional Windows font {file} unavailable; using the built-in pixel font.");
-        return GetFontDefault();
-    }
-
     private void Text(string text, float x, float y, int height, Color color, bool headline = false)
     {
-        var font = headline ? display : small;
         float spacing = headline ? height * 0.025f : 0.8f;
         var extent = MeasureTextEx(font, text, height, spacing);
         DrawTextEx(font, text, new Vector2(x, y) - extent * 0.5f, height, spacing, color);
@@ -427,7 +408,7 @@ internal sealed partial class MatchView : IDisposable
             Vector2.Distance(label, World(game.Two.Position)));
         float opacity = Math.Clamp((nearest - 80) / 30, 0, 1);
         string name = GameMenu.PickupLabel(pickup.Id, pickup.Name);
-        float width = Math.Max(116, MeasureTextEx(small, name, 21, 0.8f).X + 16);
+        float width = Math.Max(116, MeasureTextEx(font, name, 21, 0.8f).X + 16);
         Strip(label.X - width / 2 - 3, label.Y - 13, width, 26, 6, Fade(Ink, opacity));
         Text(name, label.X, label.Y, 21, Fade(tint, opacity));
     }
@@ -519,8 +500,6 @@ internal sealed partial class MatchView : IDisposable
         game.Impact -= OnImpact;
         stage.Dispose();
         UnloadRenderTexture(preview);
-        if (small.Texture.Id != GetFontDefault().Texture.Id) UnloadFont(small);
-        if (display.Texture.Id != GetFontDefault().Texture.Id) UnloadFont(display);
         UnloadRenderTexture(surface);
     }
 }

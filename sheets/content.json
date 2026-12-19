@@ -4,7 +4,7 @@
     "Jazz2": { "Title": "Jazz Jackrabbit 2 1.23 Full", "Option": "--jj2", "Marker": "Jazz2.exe" }
   },
   "Stage": {
-    "Arena": { "Host": "Soldat", "Name": "ARENA 3", "Map": "maps\\Arena3.pms", "Version": 11, "Textures": "textures", "Scenery": "scenery-gfx", "CenterX": 40, "CenterY": 0, "Cell": 20 }
+    "Arena": { "Host": "Soldat", "Name": "DISPATCH YARD", "Map": "maps\\Arena3.pms", "Version": 11, "Textures": "textures", "Scenery": "scenery-gfx", "CenterX": 40, "CenterY": 0, "Cell": 20 }
   },
   "Passage": {
     "Runway": { "Horizontal": true, "Offset": 440, "Span": 160, "NearDepth": 480, "FarDepth": 380 },

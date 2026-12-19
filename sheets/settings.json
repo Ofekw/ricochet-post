@@ -73,8 +73,8 @@
     "FallLimit": { "Group": "Motion", "Label": "Fall speed limit", "Initial": "Motion.Arena.FallLimit", "Min": 550, "Max": 1550, "Step": 100, "Unit": "px/s", "Hint": "Maximum speed on a long drop through the screen." },
     "Acceleration": { "Group": "Motion", "Label": "Acceleration", "Initial": "Motion.Arena.Acceleration", "Min": 1800, "Max": 5400, "Step": 300, "Unit": "px/s2", "Hint": "How quickly a fighter can start, stop or reverse on the ground." },
     "Steering": { "Group": "Motion", "Label": "Air control", "Initial": "Motion.Arena.AirControl", "Min": 850, "Max": 3850, "Step": 250, "Unit": "px/s2", "Hint": "How quickly you can change direction in the air." },
-    "Glide": { "Group": "Motion", "Label": "Glide descent", "Initial": "Fighter.Jazz.GlideLimit", "Min": 50, "Max": 350, "Step": 25, "Unit": "px/s", "Hint": "Lower values keep the helicopter glide airborne longer." },
-    "DoubleJump": { "Group": "Motion", "Label": "Second jump", "Initial": "Fighter.Spaz.ExtraImpulse", "Min": 540, "Max": 1340, "Step": 50, "Unit": "px/s", "Hint": "The upward push on a second tap in midair." },
+    "Glide": { "Group": "Motion", "Label": "Glide descent", "Initial": "Fighter.Jazz.GlideLimit", "Min": 50, "Max": 350, "Step": 25, "Unit": "px/s", "Hint": "Lower values keep Kite gliding longer." },
+    "DoubleJump": { "Group": "Motion", "Label": "Spring jump", "Initial": "Fighter.Spaz.ExtraImpulse", "Min": 540, "Max": 1340, "Step": 50, "Unit": "px/s", "Hint": "How hard Stamp springs up on a second tap in midair." },
 
     "DashSpeed": { "Group": "Timing", "Label": "Dash speed", "Initial": "Dash.Return.Speed", "Min": 780, "Max": 1680, "Step": 75, "Unit": "px/s", "Hint": "How far you travel during the return window." },
     "DashLength": { "Group": "Timing", "Label": "Return window", "Initial": "Dash.Return.Duration", "Min": 0.06, "Max": 0.26, "Step": 0.02, "Unit": "s", "Hint": "One shot can be returned during this part of a dash." },
