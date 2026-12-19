@@ -2,6 +2,8 @@
 
 Fire off the right edge of Dispatch Yard and watch the left.
 
+**Browser:** After the first Pages deployment, [play Ricochet Post](https://ofekw.github.io/ricochet-post/) with a keyboard and mouse or a standard gamepad. Click the game or press a key to enable sound. Switching tabs pauses a match. Close the tab to quit.
+
 On **Windows x64**, extract `RicochetPost.exe` from the ZIP and double-click it. You can move that one file to another PC. It includes the runtime, raylib, a built-in pixel font and the game's original art and sounds. No installer, launcher, game folders or .NET installation needed. Windows needs a writable temporary directory for the native library cache.
 
 The executable carries its dependency licenses. To read them, run `.\RicochetPost.exe --notices .\notices.txt` in PowerShell with a new file name. This is optional and does not start the game.
@@ -90,7 +92,7 @@ First to five points wins by default. **Esc / Start** pauses or resumes. **Resum
 
 **Restart match** starts at 0-0 with your edits. After a win, **Rematch** keeps the map and **New map + rematch** rolls a fresh one. Both keep the fighters and apply the latest rules. If you changed the target, highlight a restart or rematch to see the new target below the current score.
 
-**F11** toggles fullscreen, **M** toggles sound and **F8** during a fight saves just the game image under `captures` beside the executable.
+**F11** toggles fullscreen where supported, **M** toggles sound and **F8** during a fight saves just the game image. The browser downloads a PNG; Windows saves it under `captures` beside the executable.
 
 ## Build and package
 
@@ -112,6 +114,20 @@ Compress-Archive -LiteralPath .\play\win-x64\RicochetPost.exe -DestinationPath .
 ```
 
 `.\play\win-x64\RicochetPost.exe --playtest .\play\replay` runs the renderer in a hidden, muted window and saves game-only images of the menus, generated arenas, CPU match, extra lives, rematch, terrain damage and wraparound scoring. It uses scripted inputs, not the Windows mouse or keyboard.
+
+### WebAssembly and GitHub Pages
+
+The browser build compiles the same C# match, menus and views against Canvas 2D and Web Audio. It uses built-in content only. Publish from the repository root and run the browser check with Google Chrome installed:
+
+```powershell
+dotnet publish .\web\RicochetPost.Web.csproj -c Release -o .\play\browser
+npm ci --prefix web --ignore-scripts --no-audit --no-fund
+node .\web\smoke.mjs .\play\browser\wwwroot
+```
+
+Serve `play\browser\wwwroot` over HTTP, not `file://`. For example, with Python 3, run `python -m http.server 8000 --bind 127.0.0.1 --directory .\play\browser\wwwroot` and open `http://127.0.0.1:8000/`. The browser check starts its own temporary server under `/ricochet-post/`, plays Solo and Local 2P, then exits.
+
+With **Settings > Pages > Source** set to **GitHub Actions**, [Publish Ricochet Post](.github/workflows/pages.yml) runs on pushes to `main` or a manual run on `main`. It tests the game and uploads only the published `wwwroot` as `github-pages`. Deployments run one at a time and skip revisions that are no longer at the tip of the public `main` branch. No `gh-pages` branch or installed games are needed.
 
 ## Replay your own inputs
 
