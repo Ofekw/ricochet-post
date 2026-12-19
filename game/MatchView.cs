@@ -61,9 +61,11 @@ internal sealed partial class MatchView : IDisposable
         }
     }
 
+    private static float LetterSpacing(int height, bool headline = false) => height * (headline ? 0.07f : 0.09f);
+
     private void Text(string text, float x, float y, int height, Color color, bool headline = false)
     {
-        float spacing = headline ? height * 0.025f : 0.8f;
+        float spacing = LetterSpacing(height, headline);
         var extent = MeasureTextEx(font, text, height, spacing);
         DrawTextEx(font, text, new Vector2(x, y) - extent * 0.5f, height, spacing, color);
     }
@@ -457,7 +459,7 @@ internal sealed partial class MatchView : IDisposable
             Vector2.Distance(label, World(game.Two.Position)));
         float opacity = Math.Clamp((nearest - 80) / 30, 0, 1);
         string name = GameMenu.PickupLabel(pickup.Id, pickup.Name);
-        float width = Math.Max(116, MeasureTextEx(font, name, 21, 0.8f).X + 16);
+        float width = Math.Max(116, MeasureTextEx(font, name, 21, LetterSpacing(21)).X + 16);
         Strip(label.X - width / 2 - 3, label.Y - 13, width, 26, 6, Fade(Ink, opacity));
         Text(name, label.X, label.Y, 21, Fade(tint, opacity));
     }

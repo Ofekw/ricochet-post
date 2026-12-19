@@ -20,7 +20,7 @@ internal sealed partial class MatchView
     private void Line(string text, float x, float y, int height, float width, Color color,
         bool headline = false, bool right = false, bool center = false)
     {
-        float Measure() => MeasureTextEx(font, text, height, headline ? height * 0.025f : 0.8f).X;
+        float Measure() => MeasureTextEx(font, text, height, LetterSpacing(height, headline)).X;
         float w = Measure();
         if (w > width)
         {
@@ -37,7 +37,7 @@ internal sealed partial class MatchView
         foreach (var word in text.Split(' '))
         {
             string candidate = line.Length == 0 ? word : $"{line} {word}";
-            if (line.Length > 0 && MeasureTextEx(font, candidate, height, 0.8f).X > width)
+            if (line.Length > 0 && MeasureTextEx(font, candidate, height, LetterSpacing(height)).X > width)
             {
                 lines.Add(line);
                 line = word;

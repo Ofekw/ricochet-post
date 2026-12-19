@@ -219,6 +219,8 @@ internal static class Program
         for (int i = 0; game.Phase == Phase.Fight && i < 3 * Motion.Arena.TickHz; i++) Frame(fire);
         if (game.Winner != game.One || game.Finisher is not { Wrapped: true })
             throw new InvalidOperationException("Replay missed the wraparound knockout.");
+        Capture("knockout");
+        for (int i = 0; i < Motion.Arena.TickHz / 4; i++) Frame();
         Capture("point");
 
         menu.Pause();
