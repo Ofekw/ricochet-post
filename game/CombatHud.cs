@@ -251,6 +251,16 @@ internal sealed partial class MatchView
         int count = X(stock + 62);
         if (player.Ammo > 0) Text($"{player.Ammo}", count, 37, 38, Paper, true);
         else Unlimited(new(count, 38));
+
+        if (game.Paused || game.Phase != Phase.Fight || player.Charge > 0) return;
+        float dash = player.DashCooldown - (player.DashRules.Cooldown - player.DashRules.Duration);
+        float wait = Math.Max(player.ShotCooldown, dash);
+        // Use one scale across weapon swaps. Widen short waits and keep a visible gap through the last locked tick.
+        const int track = 80;
+        float gap = wait > 0 ? Math.Min(track, 8 + 68 * MathF.Sqrt(wait)) : 0;
+        int left = X(stock + 44) - track / 2;
+        Strip(left, 63, track, 6, 1, Fade(Paper, 0.3f));
+        Strip(left, 63, track - gap, 6, 1, dash > player.ShotCooldown ? Steel : Bonus);
     }
 
     private static void Unlimited(Vector2 at)

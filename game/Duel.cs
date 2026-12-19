@@ -143,6 +143,7 @@ public sealed class Player(SeatRow seat)
     public float Flash { get; private set; }
     public const float PinLock = 0.65f;
     public float Charge { get; private set; }
+    internal float ShotCooldown => cooldown;
     public float DashCooldown { get; private set; }
     public bool Dashing => DashCooldown > DashRules.Cooldown - DashRules.Duration;
     internal MotionRow Movement => motion;
