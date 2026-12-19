@@ -1,0 +1,14 @@
+<Project>
+  <Target Name="CheckAndCompileSheets" BeforeTargets="PrepareForBuild">
+    <Exec Command="node &quot;$(MSBuildThisFileDirectory)preflight.mjs&quot; &quot;$(IntermediateOutputPath)Sheets.g.cs&quot;" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)Sheets.g.cs" />
+    </ItemGroup>
+  </Target>
+  <Target Name="FindRuntimeNotices" DependsOnTargets="ResolveFrameworkReferences">
+    <PropertyGroup>
+      <RuntimeNoticeDir>@(ResolvedRuntimePack->WithMetadataValue('FrameworkName', 'Microsoft.NETCore.App')->'%(PackageDirectory)')</RuntimeNoticeDir>
+    </PropertyGroup>
+    <Error Condition="'$(RuntimeNoticeDir)' == ''" Text="Cannot locate the bundled .NET runtime's notices." />
+  </Target>
+</Project>

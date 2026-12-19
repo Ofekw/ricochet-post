@@ -76,7 +76,7 @@ internal static class MenuLayout
         MenuKey.Accept => new(menu.Selected.Adjustable ? 601 : 450, 812, menu.Page == MenuPage.Rules ? 381 : 355, 68),
         MenuKey.Shuffle or MenuKey.ResetRule when key == menu.SecondaryKey =>
             new(1000, 812, key == MenuKey.ResetRule ? 262 : 232, 68),
-        MenuKey.Back => new(1345, 812, 218, 68),
+        MenuKey.Back when menu.CanBack => new(1345, 812, 218, 68),
         _ => default
     };
 }

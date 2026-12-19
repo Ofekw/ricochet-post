@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net10.0-browser</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <WasmBuildNative>false</WasmBuildNative>
+    <CompressionEnabled>false</CompressionEnabled>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\game\*.cs" Exclude="..\game\Program.cs;..\game\PlaytestReplay.cs;..\game\MatchAudio.cs" />
+  </ItemGroup>
+  <Import Project="..\tools\GameBuild.targets" />
+  <Target Name="CopyRuntimeNotices" AfterTargets="Publish" DependsOnTargets="FindRuntimeNotices">
+    <Copy SourceFiles="$(RuntimeNoticeDir)\LICENSE.TXT;$(RuntimeNoticeDir)\THIRD-PARTY-NOTICES.TXT"
+          DestinationFolder="$(PublishDir)wwwroot\_framework" />
+  </Target>
+</Project>

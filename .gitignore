@@ -7,3 +7,4 @@ play/*
 !play/games.example.json
 games.local.json
 captures/
+web/node_modules/

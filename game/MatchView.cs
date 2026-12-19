@@ -24,7 +24,9 @@ internal sealed partial class MatchView : IDisposable
     private readonly GameMenu menu;
     private readonly Duel game;
     private float clock;
+#if !BROWSER
     private float savedUntil;
+#endif
     private bool oneStartedLeft;
 
     public MatchView(Arena arena, JazzBank bank, GameMenu menu)
@@ -153,8 +155,10 @@ internal sealed partial class MatchView : IDisposable
         if (menu.Items.Count != 0) DrawMenu(couch, audio);
         else if (!audio.Available || menu.Muted)
             Text(audio.Available ? "MUTED" : "NO AUDIO", 1490, 866, 23, Paper);
+#if !BROWSER
         if (clock < savedUntil && menu.Page == MenuPage.Play)
             Text("Saved to captures", 147, 866, 23, Paper);
+#endif
         EndTextureMode();
         BeginDrawing();
         ClearBackground(Color.Black);
@@ -534,6 +538,7 @@ internal sealed partial class MatchView : IDisposable
         Text(hint, 800, 497, 29, Paper);
     }
 
+#if !BROWSER
     public void Capture(string file, bool notify = false)
     {
         var image = LoadImageFromTexture(surface.Texture);
@@ -546,6 +551,7 @@ internal sealed partial class MatchView : IDisposable
         }
         finally { UnloadImage(image); }
     }
+#endif
 
     public void Dispose()
     {

@@ -45,6 +45,7 @@ public sealed class GameMenu
     private string SeedCode() => $"{arena.Seed:0000}";
     public string MapName => arena.Seed == 0 ? Rules.Duel.Stage.Name : $"MIX {SeedCode()}";
     public bool CanShuffle => Page is MenuPage.Map or MenuPage.Home or MenuPage.Cpu;
+    internal bool CanBack => Page != MenuPage.Home || !OperatingSystem.IsBrowser();
     internal MenuKey? SecondaryKey => Page == MenuPage.Rules ? MenuKey.ResetRule : CanShuffle ? MenuKey.Shuffle : null;
     public bool ExitRequested { get; private set; }
     public event Action? Click;
@@ -85,6 +86,7 @@ public sealed class GameMenu
         }
         else if (key == MenuKey.Back)
         {
+            if (!CanBack) return;
             switch (Page)
             {
                 case MenuPage.Home: Open(MenuPage.Quit); break;
@@ -278,7 +280,7 @@ public sealed class GameMenu
                 Add(Choice.Layout, () => Open(MenuPage.Map), SeedCode, StepSeed);
                 Add(Choice.Settings, () => Open(MenuPage.Settings));
                 Add(Choice.Controls, () => Open(MenuPage.Help));
-                Add(Choice.Quit, () => Open(MenuPage.Quit));
+                if (CanBack) Add(Choice.Quit, () => Open(MenuPage.Quit));
                 break;
             case MenuPage.Cpu:
                 foreach (var level in Cpu.All)

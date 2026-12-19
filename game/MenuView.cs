@@ -262,7 +262,7 @@ internal sealed partial class MatchView
             MenuPage.Finish => "Home",
             _ => "Back"
         };
-        float y = Prompt(menu, MenuKey.Back).Y + 34;
+        float y = Prompt(menu, MenuKey.Accept).Y + 34;
         DrawRectangle(0, 795, Size.Width, 105, Ink);
         DrawRectangle(0, 795, Size.Width, 3, Fade(Steel, 0.32f));
         void Pair(MenuKey first, MenuKey second, string label)
@@ -296,6 +296,7 @@ internal sealed partial class MatchView
         }
         else if (game.Paused && menu.Page == MenuPage.Settings && !menu.Selected.Adjustable)
             Line("On restart", 1025, y, 32, 289, Gold);
+        if (!menu.CanBack) return;
         float backX = Prompt(menu, MenuKey.Back).X + 44;
         Keycap(backX, y, 78, pad ? Button(Buttons.Back) : Key(Keys.Pause), pad);
         Line(back, backX + 55, y, 34, 119, Paper);

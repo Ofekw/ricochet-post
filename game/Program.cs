@@ -87,50 +87,20 @@ internal static class Program
 
     private static void Play(GameMenu menu, MatchView view, MatchAudio audio)
     {
-        var game = menu.Match;
-        var keys = Hotkey.Shared;
-        var navigation = new MenuInput();
+        var input = new MatchInput(menu);
         bool fullscreen = false;
         while (!WindowShouldClose() && !menu.ExitRequested)
         {
             float dt = Math.Min(GetFrameTime(), 0.1f);
-            bool solo = game.Opponent != null && menu.Page is MenuPage.Play or MenuPage.Fighters or MenuPage.Pause;
-            var couch = Couch.Detect(solo);
-            bool focused = IsWindowFocused();
-            if (!focused) menu.Pause();
-            else
+            var couch = input.Update(dt, IsWindowFocused());
+            if (audio.Muted != menu.Muted) audio.Muted = menu.Muted;
+            if (fullscreen != menu.Fullscreen)
             {
-                var buttons = menu.FilterFire(Couch.FireDown());
-                if (IsKeyPressed(keys.Fullscreen)) menu.Fullscreen = !menu.Fullscreen;
-                if (IsKeyPressed(keys.Mute)) menu.Muted = !menu.Muted;
-                if (menu.Items.Count > 0)
-                {
-                    navigation.Read(menu, couch);
-                }
-                else if (IsKeyPressed(keys.Pause) || (menu.Page == MenuPage.Play && couch.Pressed(Pad.Standard.Start))
-                    || (menu.Page == MenuPage.Fighters && (IsKeyPressed(keys.Lobby) ||
-                        (couch.Pressed(Pad.Standard.Back) && !game.One.Ready && (solo || !game.Two.Ready)))))
-                {
-                    menu.Navigate(MenuKey.Back);
-                }
-                else
-                {
-                    var mouse = StageView.MouseWorld(GetMousePosition(), MatchView.Viewport);
-                    var first = couch.Read(game.One, game.Phase, mouse, buttons, solo);
-                    var second = solo ? default : couch.Read(game.Two, game.Phase, mouse, buttons);
-                    if (menu.Page == MenuPage.Fighters) menu.Tick(first, second);
-                    else menu.PlayFrame(dt, first, second);
-                }
-                if (audio.Muted != menu.Muted) audio.Muted = menu.Muted;
-                if (fullscreen != menu.Fullscreen)
-                {
-                    ToggleBorderlessWindowed();
-                    fullscreen = menu.Fullscreen;
-                }
+                ToggleBorderlessWindowed();
+                fullscreen = menu.Fullscreen;
             }
-            bool capture = focused && menu.Page == MenuPage.Play && game.Phase == Phase.Fight && IsKeyPressed(keys.Capture);
             view.Draw(dt, couch, audio);
-            if (capture)
+            if (input.Capture)
             {
                 try
                 {

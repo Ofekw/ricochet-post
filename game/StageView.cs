@@ -39,14 +39,19 @@ internal sealed partial class StageView : IDisposable
         map = NewTarget(Math.Max(ScreenSize.Width, 4 * SkyWidth), SkyTop + SkyHeight);
         BeginTextureMode(map);
         ClearBackground(Color.Blank);
+#if BROWSER
+        PaintYard();
+#else
         if (arena.Texture is { } file) PaintInstalledMap(file);
         else PaintYard();
+#endif
         PaintChips();
         PaintTrim();
         PaintDistricts();
         EndTextureMode();
     }
 
+#if !BROWSER
     private void PaintInstalledMap(string mapFile)
     {
         var textures = new Dictionary<string, Texture2D>();
@@ -119,6 +124,7 @@ internal sealed partial class StageView : IDisposable
         Rlgl.TexCoord2f(vertex.Uv.X, vertex.Uv.Y);
         Rlgl.Vertex2f(at.X, at.Y);
     }
+#endif
 
     public void DrawMap(float clock, bool selecting)
     {

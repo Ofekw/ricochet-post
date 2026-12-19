@@ -7,6 +7,7 @@ namespace RicochetPost;
 
 internal sealed partial class StageView
 {
+#if !BROWSER
     private Texture2D StoneRelief()
     {
         int w = ScreenSize.Width, h = ScreenSize.Height;
@@ -94,6 +95,7 @@ internal sealed partial class StageView
             UnloadImage(stencil);
         }
     }
+#endif
 
     private const int FacingDepth = 16;
     private static Color Facing(int depth) => depth < Lip ? PaperEdge : depth < 9 ? Brick : new Color(134, 65, 60);

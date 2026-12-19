@@ -1,0 +1,8 @@
+{
+  "name": "ricochet-post-browser-check",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}
