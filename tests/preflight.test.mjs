@@ -1,6 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { readSheets, validate } from '../tools/preflight.mjs';
+
+test('a clean build generates playable sheets without a local installation', t => {
+  const root = mkdtempSync(join(tmpdir(), 'ricochet sheets '));
+  t.after(() => rmSync(root, { recursive: true }));
+  const script = join(root, 'tools', 'preflight.mjs');
+  mkdirSync(join(root, 'tools'));
+  copyFileSync(join(import.meta.dirname, '..', 'tools', 'preflight.mjs'), script);
+  cpSync(join(import.meta.dirname, '..', 'sheets'), join(root, 'sheets'), { recursive: true });
+
+  const source = join(root, 'obj', 'Sheets.g.cs');
+  execFileSync(process.execPath, [script, source], { cwd: root, stdio: 'pipe' });
+  const generated = readFileSync(source, 'utf8');
+  assert.match(generated, /public static class Sheets/);
+  assert.match(generated, /public enum Loadout \{ Mixed, BlasterOnly, BouncerOnly/);
+});
 
 test('all unfinished cells and bad cross-sheet links are reported together', () => {
   const sheets = readSheets();

@@ -6,10 +6,22 @@ using static RicochetPost.Sheets;
 public class ContentTests
 {
     [Fact]
+    public void StandaloneLaunchCannotResolvePrivateGameFiles()
+    {
+        var files = GameFiles.Open([]);
+        Assert.Throws<InvalidOperationException>(() => files.Require(Stage.Arena.Host, Stage.Arena.Map));
+    }
+
+    [Fact]
     public void ExplicitLaunchCannotSilentlyUseTheLocalCopyOfAMissingGame()
     {
         var missing = Assert.Throws<ArgumentException>(() => GameFiles.Open(["--soldat", "."]));
         Assert.Contains("--jj2", missing.Message);
+
+        string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        var invalid = Assert.Throws<FileNotFoundException>(() => GameFiles.Open(["--soldat", path, "--jj2", path]));
+        Assert.Contains(path, invalid.Message);
+        Assert.Contains(Game.Soldat.Marker, invalid.Message);
     }
 
     [Fact]

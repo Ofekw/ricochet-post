@@ -10,11 +10,12 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Raylib-cs" Version="7.0.2" />
-    <None Include="..\play\games.local.json" Link="games.local.json"
-          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
   </ItemGroup>
   <Target Name="CheckAndCompileSheets" BeforeTargets="PrepareForBuild">
-    <Exec Command="node &quot;$(MSBuildProjectDirectory)\..\tools\preflight.mjs&quot; &quot;$(IntermediateOutputPath)Sheets.g.cs&quot;" />
+    <PropertyGroup>
+      <Preflight>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '..', 'tools', 'preflight.mjs'))</Preflight>
+    </PropertyGroup>
+    <Exec Command="node &quot;$(Preflight)&quot; &quot;$(IntermediateOutputPath)Sheets.g.cs&quot;" />
     <ItemGroup>
       <Compile Include="$(IntermediateOutputPath)Sheets.g.cs" />
     </ItemGroup>

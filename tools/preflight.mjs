@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, join, resolve, win32 } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const schema = {
@@ -41,7 +41,7 @@ const types = {
   text: ['string', text],
   field: ['float', v => text(v) && /^[A-Z]\w*\.[A-Z]\w*\.[A-Z]\w*$/.test(v), v => `Sheets.${v}`],
   switch: ['string', v => text(v) && /^--[a-z][a-z0-9-]*$/.test(v)],
-  path: ['string', v => text(v) && !isAbsolute(v) && !v.includes(':') && !v.split(/[\\/]/).includes('..')],
+  path: ['string', v => text(v) && !win32.isAbsolute(v) && !v.includes(':') && !v.split(/[\\/]/).includes('..')],
   color: ['uint', v => text(v) && /^[0-9A-Fa-f]{6}$/.test(v), v => `0x${v}FFu`],
   bool: ['bool', v => typeof v === 'boolean'],
   int: ['int', integer],
@@ -260,17 +260,20 @@ function generate(sheets) {
 }
 
 if (import.meta.main) {
+  const output = process.argv[2];
+  const local = output === '--check-local';
   const sheets = readSheets();
   const issues = validate(sheets);
-  if (!issues.length) issues.push(...checkSources(sheets));
+  if (process.argv.length > 3 || (!local && output?.startsWith('--')))
+    issues.push('Usage: node tools/preflight.mjs [output.cs | --check-local]');
+  if (!issues.length && local) issues.push(...checkSources(sheets));
   if (issues.length) {
     console.error('Sheet preflight failed:\n' + issues.join('\n'));
     process.exitCode = 1;
   } else {
     const rows = Object.values(sheets).flatMap(table => Object.values(table));
-    console.log(`Preflight: ${rows.length} rows, ${rows.reduce((n, row) => n + Object.keys(row).length, 0)} cells, both game sources verified.`);
-    const output = process.argv[2];
-    if (output) {
+    console.log(`Preflight: ${rows.length} rows, ${rows.reduce((n, row) => n + Object.keys(row).length, 0)} cells, ${local ? 'both game sources' : 'standalone sheets'} verified.`);
+    if (output && !local) {
       mkdirSync(dirname(output), { recursive: true });
       writeFileSync(output, generate(sheets));
     }
