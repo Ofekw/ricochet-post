@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Numerics;
 using RicochetPost;
 using Xunit;
@@ -22,6 +23,27 @@ public class ContentTests
         var invalid = Assert.Throws<FileNotFoundException>(() => GameFiles.Open(["--soldat", path, "--jj2", path]));
         Assert.Contains(path, invalid.Message);
         Assert.Contains(Game.Soldat.Marker, invalid.Message);
+    }
+
+    [Fact]
+    public void EveryStandaloneSoundHasDistinctPlayableAudio()
+    {
+        var waves = Cue.All.Select(MonoWave.Synthesize)
+            .Concat(Sample.All.Select(MonoWave.Synthesize))
+            .Concat(Enum.GetValues<WeaponCue>().Select(MonoWave.Synthesize));
+        var heard = new HashSet<string>();
+        foreach (var wave in waves)
+        {
+            Assert.True(wave.AsSpan(0, 4).SequenceEqual("RIFF"u8));
+            Assert.True(wave.AsSpan(8, 8).SequenceEqual("WAVEfmt "u8));
+            Assert.Equal(24000, BinaryPrimitives.ReadInt32LittleEndian(wave.AsSpan(24)));
+            int count = BinaryPrimitives.ReadInt32LittleEndian(wave.AsSpan(40));
+            var pcm = wave.AsSpan(44, count).ToArray();
+            Assert.True(pcm.Min() < 96 && pcm.Max() > 160);
+            Assert.Equal(128, pcm[0]);
+            Assert.Equal(128, pcm[^1]);
+            Assert.True(heard.Add(Convert.ToBase64String(pcm)), "Two actions have the same sound.");
+        }
     }
 
     [Fact]

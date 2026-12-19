@@ -38,7 +38,9 @@ internal static class Program
                 SetExitKey(KeyboardKey.Null);
                 SetWindowMinSize(screen.WindowWidth / 2, screen.WindowHeight / 2);
                 if (!playtest) SetTargetFPS(screen.FrameLimit);
-                using var audio = new MatchAudio(files, bank, menu) { Muted = playtest };
+                using var audio = new MatchAudio(files, bank, menu);
+                // Exercise the mixer during replays without sending sound to the speakers.
+                if (playtest && audio.Available) SetMasterVolume(0);
                 using var view = new MatchView(arena, bank, menu);
                 if (replay != null)
                 {

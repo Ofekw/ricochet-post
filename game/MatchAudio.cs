@@ -31,10 +31,8 @@ internal sealed class MatchAudio : IDisposable
         }
         foreach (var cue in Cue.All)
         {
-            var sound = LoadSound(files.Require(cue.Game, cue.File));
-            if (!IsSoundValid(sound)) throw new InvalidDataException($"Cannot play {cue.File}.");
-            SetSoundVolume(sound, cue.Volume);
-            cues.Add(cue, sound);
+            var data = files.IsStandalone ? MonoWave.Synthesize(cue) : File.ReadAllBytes(files.Require(cue.Game, cue.File));
+            cues.Add(cue, Decode(cue.Id, data, cue.Volume));
         }
         foreach (var sample in Sample.All)
             samples.Add(sample, Decode(sample.Id, bank.Wave(sample), sample.Volume));
