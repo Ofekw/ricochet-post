@@ -13,7 +13,7 @@ function failed(error) {
   status.hidden = false;
 }
 
-function run(width, height, draw) {
+function run(width, height, draw, samplePlay) {
   canvas.width = width;
   canvas.height = height;
   let previous, lostFocus = false;
@@ -31,9 +31,9 @@ function run(width, height, draw) {
       const focused = !lostFocus && !document.hidden && document.hasFocus();
       lostFocus = false;
       input.poll();
-      draw((now - (previous ?? now)) / 1000, focused, Boolean(document.fullscreenElement));
+      const playing = draw((now - (previous ?? now)) / 1000, focused, Boolean(document.fullscreenElement));
       previous = now;
-      input.release();
+      input.endFrame(playing ? samplePlay : undefined);
       if (canvas.hidden) {
         status.hidden = true;
         canvas.hidden = false;

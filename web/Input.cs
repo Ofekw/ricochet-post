@@ -6,7 +6,7 @@ namespace Raylib_cs;
 public enum KeyboardKey
 {
     A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
-    Left, Right, Up, Down, Space, Enter, LeftShift, RightShift, RightControl, Escape, Backspace, F8, F11
+    Left, Right, Up, Down, Space, Enter, LeftShift, RightShift, RightControl, Slash, Escape, Backspace, F8, F11
 }
 
 // The browser's standard gamepad layout, including the digital views of the triggers.

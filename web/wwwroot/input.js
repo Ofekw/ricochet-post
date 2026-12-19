@@ -1,6 +1,6 @@
 const keyNames = {
   ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down',
-  ShiftLeft: 'LeftShift', ShiftRight: 'RightShift', ControlRight: 'RightControl',
+  ShiftLeft: 'LeftShift', ShiftRight: 'RightShift', Slash: 'Slash',
   Space: 'Space', Enter: 'Enter', NumpadEnter: 'Enter', Escape: 'Escape',
   Backspace: 'Backspace', F8: 'F8', F11: 'F11'
 };
@@ -9,6 +9,7 @@ export function controls(canvas, unlockAudio) {
   const down = new Set(), pressed = new Set(), characters = [];
   const point = [0, 0], previous = [0, 0];
   let buttons = 0, clicks = 0, wheel = 0;
+  let samplePlay;
   let pads = [], padsAllowed = true;
   const held = new Uint16Array(4), tapped = new Uint16Array(4);
 
@@ -17,10 +18,10 @@ export function controls(canvas, unlockAudio) {
     const digit = /^[0-9]$/.test(event.key);
     if (!name && !digit) return;
     if (event.type === 'keyup') {
-      down.delete(name);
+      if (down.delete(name)) samplePlay?.();
       return;
     }
-    if (event.metaKey || event.altKey || (event.ctrlKey && !down.has('RightControl') && name !== 'RightControl')) return;
+    if (event.metaKey || event.altKey || event.ctrlKey) return;
     event.preventDefault();
     if (event.repeat) return;
     unlockAudio();
@@ -28,6 +29,7 @@ export function controls(canvas, unlockAudio) {
     if (name) {
       down.add(name);
       pressed.add(name);
+      samplePlay?.();
     }
   }
   window.addEventListener('keydown', keyboard);
@@ -42,18 +44,25 @@ export function controls(canvas, unlockAudio) {
     const box = canvas.getBoundingClientRect();
     point[0] = (event.clientX - box.left) * canvas.width / box.width;
     point[1] = (event.clientY - box.top) * canvas.height / box.height;
-    clicks |= event.buttons & ~buttons;
-    buttons = event.buttons;
+    if (buttons !== event.buttons) {
+      clicks |= event.buttons & ~buttons;
+      buttons = event.buttons;
+      samplePlay?.();
+    }
   }
   for (const event of ['pointerdown', 'pointermove', 'pointerup']) canvas.addEventListener(event, pointer);
-  canvas.addEventListener('pointercancel', () => { buttons = clicks = 0; });
+  canvas.addEventListener('pointercancel', () => {
+    buttons = clicks = 0;
+    samplePlay?.();
+  });
   canvas.addEventListener('contextmenu', event => event.preventDefault());
   canvas.addEventListener('wheel', event => {
     event.preventDefault();
     wheel -= event.deltaY;
   }, { passive: false });
 
-  function release() {
+  function endFrame(onChange) {
+    samplePlay = onChange;
     pressed.clear();
     characters.length = 0;
     clicks = wheel = 0;
@@ -83,16 +92,16 @@ export function controls(canvas, unlockAudio) {
         held[i] = mask;
       }
     },
-    release,
+    endFrame,
     reset() {
-      release();
+      endFrame();
       down.clear();
       buttons = 0;
     },
-    // Keep a down/up pair between paints visible for exactly one input sample.
-    key: (name, edge) => pressed.has(name) || (!edge && down.has(name)),
+    // Menu navigation polls once per frame; gameplay also samples each transition.
+    key: (name, edge) => edge ? pressed.has(name) : down.has(name) || (!samplePlay && pressed.has(name)),
     character: () => characters.shift() ?? 0,
-    button: (mask, edge) => Boolean(mask & (edge ? clicks : clicks | buttons)),
+    button: (mask, edge) => Boolean(mask & (edge ? clicks : buttons)),
     pointer: (axis, delta) => point[axis] - (delta ? previous[axis] : 0),
     wheel: () => wheel,
     time: () => performance.now() / 1000,

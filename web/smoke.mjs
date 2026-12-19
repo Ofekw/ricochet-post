@@ -54,11 +54,11 @@ test('the published WebAssembly game plays below the Pages project path', async 
       return draw.call(this, label, ...args);
     };
     const start = AudioBufferSourceNode.prototype.start;
-    window.audible = false;
+    window.sounds = [];
     AudioBufferSourceNode.prototype.start = function (...args) {
       start.apply(this, args);
       if (this.context.state === 'running' && this.buffer.getChannelData(0).some(value => value !== 0))
-        window.audible = true;
+        window.sounds.push(Math.round(this.buffer.duration * 1000));
     };
   });
   const screen = page.locator('canvas');
@@ -75,6 +75,15 @@ test('the published WebAssembly game plays below the Pages project path', async 
   };
   const click = async (x, y) => page.mouse.click(...await point(x, y));
   const press = key => page.keyboard.press(key);
+  const loadout = async () => {
+    await click(260, 552);
+    await painted('MATCH RULES');
+    await click(280, 249);
+    await painted('WEAPON TYPES');
+  };
+  // The synthesized cues have distinct lengths, even when Chrome resamples them.
+  const heard = (...durations) => page.waitForFunction(
+    values => window.sounds.find(ms => values.includes(ms)), durations);
   try {
     await page.goto(url);
     await screen.waitFor();
@@ -82,12 +91,9 @@ test('the published WebAssembly game plays below the Pages project path', async 
     assert.equal(await page.evaluate(() => window.labels.has('QUIT')), false, 'Browser tabs have no desktop Quit action');
     assert.ok(wasm.some(path => path.includes('/dotnet.native.')), 'Missing .NET WebAssembly runtime');
     assert.ok(wasm.some(path => path.includes('/RicochetPost.Web.')), 'Missing game assembly');
-    assert.equal(await page.evaluate(() => window.audible), false);
+    assert.deepEqual(await page.evaluate(() => window.sounds), []);
 
-    await click(260, 552);
-    await painted('MATCH RULES');
-    await click(280, 249);
-    await painted('WEAPON TYPES');
+    await loadout();
     await page.mouse.move(...await point(600, 240));
     await page.evaluate(() => new Promise(requestAnimationFrame));
     await click(1340, 140);
@@ -95,7 +101,7 @@ test('the published WebAssembly game plays below the Pages project path', async 
     await page.setViewportSize({ width: 1450, height: 650 });
     await click(1340, 140);
     await painted('BOUNCER ONLY');
-    await page.waitForFunction(() => window.audible);
+    await page.waitForFunction(() => window.sounds.length > 0);
     await press('r');
     await painted('MIXED');
     await press('Escape');
@@ -158,8 +164,38 @@ test('the published WebAssembly game plays below the Pages project path', async 
     // Embedded browsers can deny gamepad access even on a secure origin.
     await page.goto(url + 'index.html');
     await painted('SOLO');
+    await click(280, 640);
+    await page.waitForFunction(() => window.labels.has('AUTO AIM'));
+    assert.ok(await page.evaluate(() => window.labels.has('/') && !window.labels.has('R CTRL')),
+      'P2 dash must not combine with P1 aim to form the browser shortcut Ctrl+W');
+    await press('Escape');
+    await painted('LOCAL 2P');
+    await loadout();
+    await click(987, 202);
+    await painted('PIN ONLY');
+    await press('Escape');
+    await painted('MATCH RULES');
+    await press('Escape');
+    await painted('LOCAL 2P');
+    await click(190, 356);
+    await painted('PICK FIGHTERS');
+    await press('f');
+    await painted('READY');
     await press('Enter');
-    await painted('DIFFICULTY');
+    await heard(290); // Starting bell.
+    // Complete a downward Pin tap and start a second charge in one turn, before any paint.
+    await page.evaluate(() => {
+      for (const [type, code] of [['keydown', 'KeyS'], ['keydown', 'KeyF'], ['keyup', 'KeyF'],
+        ['keyup', 'KeyS'], ['keydown', 'KeyF']]) window.dispatchEvent(new KeyboardEvent(type, { code }));
+    });
+    const first = await heard(115, 56);
+    await page.keyboard.up('f');
+    assert.equal(await first.jsonValue(), 115, 'The tap should fire before a Pin lock can sound');
+    await heard(70); // The shot chipped the deck rather than auto-aiming across the yard.
+    await page.keyboard.down('w');
+    await press('Slash');
+    await page.keyboard.up('w');
+    await heard(137); // Dash.
   } finally {
     assert.deepEqual(errors, []);
   }

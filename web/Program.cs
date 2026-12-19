@@ -7,8 +7,9 @@ internal static partial class Program
 {
     [JSImport("run", "game")]
     private static partial void Run(int width, int height,
-        [JSMarshalAs<JSType.Function<JSType.Number, JSType.Boolean, JSType.Boolean>>]
-        Action<double, bool, bool> frame);
+        [JSMarshalAs<JSType.Function<JSType.Number, JSType.Boolean, JSType.Boolean, JSType.Boolean>>]
+        Func<double, bool, bool, bool> frame,
+        [JSMarshalAs<JSType.Function>] Action samplePlay);
 
     [JSImport("fullscreen", "game")]
     private static partial void Fullscreen(bool enabled);
@@ -33,6 +34,7 @@ internal static partial class Program
             if (menu.Fullscreen != fullscreen) Fullscreen(menu.Fullscreen);
             view.Draw(dt, couch, audio);
             if (input.Capture) Capture();
-        });
+            return menu.Page == MenuPage.Play;
+        }, input.SamplePlay);
     }
 }

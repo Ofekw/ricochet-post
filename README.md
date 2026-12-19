@@ -31,7 +31,7 @@ Changes last until you quit. Editing rules while paused leaves the current match
 | | Choose / move | Ready / fire | Jump | Dash | Aim |
 |---|---|---|---|---|---|
 | P1 | A / D | F | Space | Left Shift or right click | W / S or left click |
-| P2 | Left / Right | Enter | Right Shift | Right Ctrl | Up / Down |
+| P2 | Left / Right | Enter | Right Shift | `/` in browser, Right Ctrl on Windows | Up / Down |
 | Controller | D-pad or left stick | A to ready, X or RT to fire | A or LB | B | Right stick |
 
 One controller goes to P1 in solo or P2 in a two-player duel. Two controllers work together. Hold jump to glide as Kite, or tap it again in midair for Stamp's spring jump. Hold fire to track your rival, even through a screen edge. Aim up or down to override it; P1 can also hold the left mouse button to aim and fire freely.

@@ -8,6 +8,13 @@ namespace RicochetPost;
 [Flags]
 public enum FireButton { None = 0, KeyOne = 1, KeyTwo = 2, Mouse = 4 }
 
+public readonly partial record struct SeatRow
+{
+    // Holding P2's dash while P1 aims up must not close the tab with Ctrl+W.
+    internal KeyboardKey DashKey => OperatingSystem.IsBrowser() && Dash == KeyboardKey.RightControl
+        ? KeyboardKey.Slash : Dash;
+}
+
 public readonly record struct Couch(int FirstPad, int SecondPad)
 {
     public static Couch Detect(bool solo = false)
@@ -80,7 +87,7 @@ public readonly record struct Couch(int FirstPad, int SecondPad)
             || Held(pad.Fire) || Held(pad.Trigger)
             || Axis(GamepadAxis.RightTrigger) > 0.5f;
         bool jump = IsKeyDown(keys.Jump) || Held(pad.Jump) || Held(pad.AltJump);
-        bool dash = IsKeyDown(keys.Dash) || Held(pad.Dash) || (keys.Mouse && IsMouseButtonDown(MouseButton.Right));
+        bool dash = IsKeyDown(keys.DashKey) || Held(pad.Dash) || (keys.Mouse && IsMouseButtonDown(MouseButton.Right));
         Vector2 aim = new(Axis(GamepadAxis.RightX), Axis(GamepadAxis.RightY));
         if (aim.LengthSquared() < pad.DeadZone * pad.DeadZone) aim = Vector2.Zero;
         if (IsKeyDown(keys.Up) || Held(GamepadButton.LeftFaceUp)) aim = new(move, -1);

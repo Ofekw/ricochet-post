@@ -88,6 +88,7 @@ internal sealed partial class MatchView : IDisposable
         KeyboardKey.LeftShift => "L SHIFT",
         KeyboardKey.RightShift => "R SHIFT",
         KeyboardKey.RightControl => "R CTRL",
+        KeyboardKey.Slash => "/",
         _ => key.ToString().ToUpperInvariant()
     };
 

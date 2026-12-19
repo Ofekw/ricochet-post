@@ -30,16 +30,28 @@ internal sealed class MatchInput(GameMenu menu)
             {
                 menu.Navigate(MenuKey.Back);
             }
-            else
-            {
-                var mouse = StageView.MouseWorld(GetMousePosition(), MatchView.Viewport);
-                var first = couch.Read(game.One, game.Phase, mouse, buttons, solo);
-                var second = solo ? default : couch.Read(game.Two, game.Phase, mouse, buttons);
-                if (menu.Page == MenuPage.Fighters) menu.Tick(first, second);
-                else menu.PlayFrame(dt, first, second);
-            }
+            else ReadPlayers(dt, couch, buttons);
         }
         Capture = focused && menu.Page == MenuPage.Play && game.Phase == Phase.Fight && IsKeyPressed(keys.Capture);
         return couch;
+    }
+
+    // A browser can deliver several button transitions between paints. Let the match
+    // retain press-time aim and releases without advancing the simulation clock.
+    public void SamplePlay()
+    {
+        if (menu.Page == MenuPage.Play)
+            ReadPlayers(0, Couch.Detect(menu.Match.Opponent != null), menu.FilterFire(Couch.FireDown()));
+    }
+
+    private void ReadPlayers(float dt, Couch couch, FireButton buttons)
+    {
+        var game = menu.Match;
+        bool solo = game.Opponent != null;
+        var mouse = StageView.MouseWorld(GetMousePosition(), MatchView.Viewport);
+        var first = couch.Read(game.One, game.Phase, mouse, buttons, solo);
+        var second = solo ? default : couch.Read(game.Two, game.Phase, mouse, buttons);
+        if (menu.Page == MenuPage.Fighters) menu.Tick(first, second);
+        else menu.PlayFrame(dt, first, second);
     }
 }

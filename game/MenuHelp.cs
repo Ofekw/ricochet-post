@@ -55,7 +55,7 @@ internal sealed partial class MatchView
             Cap(-30, aim, seat.Up);
             Cap(30, aim, seat.Down);
             Cap(0, jump, seat.Jump);
-            Cap(0, dash, seat.Dash);
+            Cap(0, dash, seat.DashKey);
             Cap(0, pause, Keys.Pause);
             if (!seat.Mouse) return;
             MouseButtonIcon(x + 99, fire, false);
