@@ -42,7 +42,8 @@ public sealed class GameMenu
     public CategoryRow Section { get; private set; } = Category.Match;
     public bool Muted { get; set; }
     public bool Fullscreen { get; set; }
-    public string MapName => arena.Seed == 0 ? Rules.Duel.Stage.Name : $"MIX {arena.Seed:0000}";
+    private string SeedCode() => $"{arena.Seed:0000}";
+    public string MapName => arena.Seed == 0 ? Rules.Duel.Stage.Name : $"MIX {SeedCode()}";
     public bool CanShuffle => Page is MenuPage.Map or MenuPage.Home or MenuPage.Cpu;
     internal MenuKey? SecondaryKey => Page == MenuPage.Rules ? MenuKey.ResetRule : CanShuffle ? MenuKey.Shuffle : null;
     public bool ExitRequested { get; private set; }
@@ -274,7 +275,7 @@ public sealed class GameMenu
                 Add(Choice.Solo, () => Open(MenuPage.Cpu, Array.IndexOf(Cpu.All, Difficulty)),
                     () => Difficulty.Name, step => Difficulty = Cycle(Cpu.All, Difficulty, step));
                 Add(Choice.Local, () => Start(null));
-                Add(Choice.Layout, () => Open(MenuPage.Map), () => MapName, StepSeed);
+                Add(Choice.Layout, () => Open(MenuPage.Map), SeedCode, StepSeed);
                 Add(Choice.Settings, () => Open(MenuPage.Settings));
                 Add(Choice.Controls, () => Open(MenuPage.Help));
                 Add(Choice.Quit, () => Open(MenuPage.Quit));
@@ -288,7 +289,7 @@ public sealed class GameMenu
             case MenuPage.Map:
                 Add(Choice.Roll, Roll);
                 seedIndex = items.Count;
-                Add(Choice.Seed, Back, () => $"{arena.Seed:0000}", StepSeed);
+                Add(Choice.Seed, Back, SeedCode, StepSeed);
                 Add(Choice.Original, () => arena.SelectMap(0));
                 Add(Choice.Done, Back);
                 break;

@@ -61,7 +61,7 @@ internal sealed partial class MatchView : IDisposable
         }
     }
 
-    private static float LetterSpacing(int height, bool headline = false) => height * (headline ? 0.07f : 0.09f);
+    private static float LetterSpacing(int height, bool headline = false) => height * (headline ? 0.09f : 0.1f);
 
     private void Text(string text, float x, float y, int height, Color color, bool headline = false)
     {
@@ -332,7 +332,7 @@ internal sealed partial class MatchView : IDisposable
         if (choosing)
         {
             string ready = pad ? Button(Buttons.Jump) : Key(seat.Fire);
-            Keycap(x - 35, 702, ready.Length > 1 ? 108 : 49, ready, pad, Ink, 1.35f);
+            Keycap(x - 35, 702, ready.Length > 1 ? 116 : 49, ready, pad, Ink, 1.35f);
             Line("LOCK IN", x + 55, 702, 69, 159, Ink, true);
             Chevron(new(x + 240, 702), Vector2.UnitX, 16, Ink);
         }
@@ -454,14 +454,15 @@ internal sealed partial class MatchView : IDisposable
         DrawRing(pos, 22, 25, clock * 110, clock * 110 + 270, 32, tint);
         PickupGlyph(pickup.Id, pos, 18, tint);
         if (game.Phase is not (Phase.Fight or Phase.Countdown)) return;
-        var label = pos - new Vector2(0, 43);
+        const int height = 30;
+        var label = pos - new Vector2(0, 45);
+        string name = GameMenu.PickupLabel(pickup.Id, pickup.Name);
+        float width = Math.Max(116, MeasureTextEx(font, name, height, LetterSpacing(height)).X + 16);
         float nearest = Math.Min(Vector2.Distance(label, World(game.One.Position)),
             Vector2.Distance(label, World(game.Two.Position)));
-        float opacity = Math.Clamp((nearest - 80) / 30, 0, 1);
-        string name = GameMenu.PickupLabel(pickup.Id, pickup.Name);
-        float width = Math.Max(116, MeasureTextEx(font, name, 21, LetterSpacing(21)).X + 16);
-        Strip(label.X - width / 2 - 3, label.Y - 13, width, 26, 6, Fade(Ink, opacity));
-        Text(name, label.X, label.Y, 21, Fade(tint, opacity));
+        float opacity = Math.Clamp((nearest - Math.Max(80, width / 2 + 20)) / 30, 0, 1);
+        Strip(label.X - width / 2 - 3, label.Y - 17, width, 34, 6, Fade(Ink, opacity));
+        Text(name, label.X, label.Y, height, Fade(tint, opacity));
     }
 
     private void Effects()

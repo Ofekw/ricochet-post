@@ -14,7 +14,7 @@ Use the arrow keys, WASD or a controller to move through the menus. Press **Ente
 
 Open **How to play** from home or while paused to see both keyboard layouts and the controller bindings. **Return a shot** shows the tag before and after a dash return. **Take the point** shows why only the last life scores. Select to advance the animated tip, use left or right to cycle, or go back to the menu you came from.
 
-**Arena** previews the layout, starting positions and enabled pickups. Each pickup has the same mark on the map and in the match. Type a seed from `0001` to `9999` to replay a generated layout, or `0000` for Dispatch Yard. Press **R** or controller **Y** to roll a new map from the main menu, arena preview or CPU screen.
+**Arena** shows the four-digit seed beside its arrows. Open it to preview the layout, starting positions and enabled pickups. Each pickup has the same mark on the map and in the match. Type a seed from `0001` to `9999` to replay a generated layout, or `0000` for Dispatch Yard. Press **R** or controller **Y** to roll a new map from the main menu, arena preview or CPU screen.
 
 **Settings** lets you change the points to win, starting lives, health, respawns, movement and dash timing. **Loadout** sets the weapons for both players. On **Weapon types**, use left and right or left-click **MIX** or a weapon mark on the wheel without leaving the editor. Choosing a single weapon gives unlimited ammo and hides the weapon packs. Select a weapon or a fixed drop to see its mark and a tip for using it. Tune Blaster and Bouncer damage, speed and dig radius, or set a pickup's respawn to **Off** to remove it.
 

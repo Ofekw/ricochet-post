@@ -44,8 +44,11 @@ public class MenuTests
         var menu = new GameMenu(arena);
         MenuInput.Point(menu, new(428, 473), click: true);
         Assert.Equal(Generator.Remix.MaxSeed, arena.Seed);
+        Assert.Equal("9999", menu.Selected.Value);
         MenuInput.Point(menu, new(620, 473), click: true);
         Assert.Equal(0, arena.Seed);
+        Assert.Equal("0000", menu.Selected.Value);
+        Assert.Equal("DISPATCH YARD", menu.MapName);
         MenuInput.Point(menu, new(522, 473), click: true);
         Assert.Equal(MenuPage.Map, menu.Page);
         MenuInput.Point(menu, new(1460, 846), click: true);
