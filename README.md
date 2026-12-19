@@ -16,7 +16,7 @@ Open **How to play** from home or while paused to see both keyboard layouts and 
 
 **Arena** previews the layout, starting positions and enabled pickups. Each pickup has the same mark on the map and in the match. Type a seed from `0001` to `9999` to replay a generated layout, or `0000` for Arena 3. Press **R** or controller **Y** to roll a new map from the main menu, arena preview or CPU screen.
 
-**Settings** lets you change the points to win, starting lives, health, respawns, movement and dash timing. **Loadout** switches between Mixed and unlimited use of any one weapon. A single-weapon match hides the weapon packs. Select a weapon or a fixed drop to see its mark and a tip for using it. Tune Blaster and Bouncer damage, speed and dig radius, or set a pickup's respawn to **Off** to remove it.
+**Settings** lets you change the points to win, starting lives, health, respawns, movement and dash timing. **Loadout** sets the weapons for both players. On **Weapon types**, use left and right or left-click **MIX** or a weapon mark on the wheel without leaving the editor. Choosing a single weapon gives unlimited ammo and hides the weapon packs. Select a weapon or a fixed drop to see its mark and a tip for using it. Tune Blaster and Bouncer damage, speed and dig radius, or set a pickup's respawn to **Off** to remove it.
 
 Move up or down past the visible rows or click a scroll arrow to see more rules. Click a row to focus it. Use left and right or the row's arrows to adjust its value. **Enter / F / controller A** keeps your edits and returns to the same category, as does Back. On a rule, **R / controller Y** resets only the highlighted value. You can also click **Keep edits** or **Reset one** at the bottom. **Reset all rules** asks for confirmation.
 

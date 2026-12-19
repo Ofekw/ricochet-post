@@ -107,6 +107,17 @@ public sealed class MenuInput
         if (menu.Items.Count == 0) return false;
         if (click)
         {
+            if (menu.Page == MenuPage.Rules && menu.Selected.Dial == Dial.Loadout)
+            {
+                int selected = (int)menu.Settings[Dial.Loadout];
+                for (int i = 0; i < MenuLayout.LoadoutCount; i++)
+                {
+                    var (choice, at, radius) = MenuLayout.LoadoutMark(selected, i);
+                    if (Vector2.DistanceSquared(point, at) > radius * radius) continue;
+                    menu.SelectLoadout(choice);
+                    return true;
+                }
+            }
             for (int d = -1; d <= 1; d += 2)
             {
                 var (bounds, target) = MenuLayout.ScrollButton(menu, d > 0);

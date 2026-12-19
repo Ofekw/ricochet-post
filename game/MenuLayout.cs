@@ -1,3 +1,4 @@
+using System.Numerics;
 using Raylib_cs;
 
 namespace RicochetPost;
@@ -7,6 +8,17 @@ internal static class MenuLayout
 {
     public static int ValueWidth(GameMenu menu) => menu.Page == MenuPage.Rules ? 312 : 254;
     public static readonly Rectangle Postcard = new(701, 155, 856, 498);
+    public const int RuleCenter = 1213;
+    public const int WheelY = 312, WheelRadiusX = 274, WheelRadiusY = 194;
+    public static int LoadoutCount => Sheets.Weapon.All.Length + 1;
+
+    public static (int Choice, Vector2 At, int Radius) LoadoutMark(int selected, int slot)
+    {
+        // Mixed precedes the weapons. Rotate their order to put the current choice at the top.
+        var (sin, cos) = MathF.SinCos(MathF.Tau * slot / LoadoutCount);
+        var at = new Vector2(RuleCenter + WheelRadiusX * sin, WheelY - WheelRadiusY * cos);
+        return ((selected + slot) % LoadoutCount, at, slot == 0 ? 55 : 37);
+    }
 
     public static (int Count, int Slots) ScrollList(GameMenu menu) => menu.Page switch
     {

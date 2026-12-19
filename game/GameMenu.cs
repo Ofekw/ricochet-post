@@ -129,6 +129,13 @@ public sealed class GameMenu
         if (click) Click?.Invoke();
     }
 
+    internal void SelectLoadout(int choice)
+    {
+        if (Settings[Dial.Loadout] == choice) return;
+        Settings[Dial.Loadout] = choice;
+        Click?.Invoke();
+    }
+
     public void TypeDigit(int digit)
     {
         if (digit is < 0 or > 9) throw new ArgumentOutOfRangeException(nameof(digit));

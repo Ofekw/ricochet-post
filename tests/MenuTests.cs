@@ -117,6 +117,71 @@ public class MenuTests
     }
 
     [Fact]
+    public void ClickingTheRotatedLoadoutWheelPicksEachDisplayedMarkOnce()
+    {
+        var menu = new GameMenu(arena);
+        Choose(menu, Choice.Settings.Name);
+        Choose(menu, Category.Arsenal.Name);
+        int clicks = 0;
+        menu.Click += () => clicks++;
+
+        // The same spot shows Rime from Mixed, then Drill from Rime.
+        Assert.True(MenuInput.Point(menu, new(1468, 382), click: true));
+        Assert.Equal(Loadout.RimeOnly, (Loadout)menu.Settings[Dial.Loadout]);
+        Assert.Equal(1, clicks);
+        Assert.True(MenuInput.Point(menu, new(1468, 382), click: true));
+        Assert.Equal(Loadout.DrillOnly, (Loadout)menu.Settings[Dial.Loadout]);
+        Assert.True(MenuInput.Point(menu, new(1395, 458), click: true));
+        Assert.Equal(Loadout.Mixed, (Loadout)menu.Settings[Dial.Loadout]);
+        Assert.Equal(3, clicks);
+        Assert.Equal(MenuPage.Rules, menu.Page);
+        Assert.Equal(Dial.Loadout, menu.Selected.Dial);
+    }
+
+    [Fact]
+    public void LoadoutWheelIgnoresHoverGapsAndClicksOnOtherRules()
+    {
+        var menu = new GameMenu(arena);
+        Choose(menu, Choice.Settings.Name);
+        Choose(menu, Category.Arsenal.Name);
+        int clicks = 0;
+        menu.Click += () => clicks++;
+
+        Assert.False(MenuInput.Point(menu, new(1468, 382), click: false));
+        Assert.False(MenuInput.Point(menu, new(1213, 312), click: true)); // Center label
+        Assert.False(MenuInput.Point(menu, new(1150, 125), click: true)); // Between Hook and MIX
+        Assert.False(MenuInput.Point(menu, new(1500, 412), click: true)); // Outside Rime's circle
+        Assert.True(MenuInput.Point(menu, new(1213, 118), click: true)); // Already selected
+        Assert.Equal(0, clicks);
+
+        Assert.True(MenuInput.Point(menu, new(245, 260), click: true));
+        Assert.False(MenuInput.Point(menu, new(1468, 382), click: true));
+        Assert.Equal(Dial.StartingAmmo, menu.Selected.Dial);
+        Assert.Equal(0, menu.Settings.Changed);
+    }
+
+    [Fact]
+    public void PausedLoadoutClickEquipsBothPlayersOnRestartButNotResume()
+    {
+        var menu = LocalFight();
+        menu.Pause();
+        Choose(menu, Choice.Settings.Name);
+        Choose(menu, Category.Arsenal.Name);
+        Assert.True(MenuInput.Point(menu, new(943, 288), click: true));
+        Assert.Equal(Loadout.ClusterOnly, (Loadout)menu.Settings[Dial.Loadout]);
+        Assert.True(menu.Match.Paused);
+        Assert.True(MenuInput.Point(menu, new(854, 846), click: true));
+        Assert.Equal(MenuPage.Settings, menu.Page);
+        menu.Navigate(MenuKey.Back);
+        Choose(menu, Choice.Resume.Name);
+        Assert.Equal((Weapon.Blaster, Weapon.Blaster), (menu.Match.One.CurrentWeapon, menu.Match.Two.CurrentWeapon));
+
+        menu.Pause();
+        Choose(menu, Choice.Restart.Name);
+        Assert.Equal((Weapon.Cluster, Weapon.Cluster), (menu.Match.One.CurrentWeapon, menu.Match.Two.CurrentWeapon));
+    }
+
+    [Fact]
     public void PointerCanScrollToTheLastRuleAndEditOnlyThatRow()
     {
         var menu = new GameMenu(arena);
