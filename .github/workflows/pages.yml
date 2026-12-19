@@ -7,10 +7,6 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: pages-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   build:
     if: github.ref == 'refs/heads/main'
@@ -49,6 +45,10 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    concurrency:
+      group: github-pages
+      # A late build must not evict a newer deployment waiting for the environment.
+      queue: max
     permissions:
       pages: write
       id-token: write
