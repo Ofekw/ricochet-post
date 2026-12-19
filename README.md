@@ -1,12 +1,12 @@
-# Ricochet Post - local alpha
+# Ricochet Post
 
-Fire off the right edge of Soldat's Arena 3 and watch the left.
+Fire off the right edge of Dispatch Yard and watch the left.
 
-Open `play\local\RicochetPost.exe` on Windows. For a private Windows x64 playtest ZIP, extract it into a new folder and run `Play.cmd` with your two installed game folders.
+On **Windows x64**, extract `RicochetPost.exe` from the ZIP and double-click it. You can move that one file to another PC. It includes the runtime, raylib, a built-in pixel font and the game's original art and sounds. No installer, launcher, game folders or .NET installation needed. Windows needs a writable temporary directory for the native library cache.
 
 Choose **Solo** to practice or **Local 2P** for a shared-screen duel. On Solo, press left or right to choose **Easy**, **Hard** or **Cracked**. Open Solo to pick a **CPU fighter** and confirm the difficulty. No server or online matchmaking is involved.
 
-Pick Jazz or Spaz. Both players can pick the same fighter. On the gold **Lock in** ribbon, press **F** for P1, **Enter** for P2 or **A** on a controller. A check and **Ready** confirm your pick. While waiting for the other player, press your jump key or controller **B** to change it. Back from fighter selection returns to the option that opened it.
+Pick Kite or Stamp. Both players can pick the same fighter. On the gold **Lock in** ribbon, press **F** for P1, **Enter** for P2 or **A** on a controller. A check and **Ready** confirm your pick. While waiting for the other player, press your jump key or controller **B** to change it. Back from fighter selection returns to the option that opened it.
 
 ## Set up a match
 
@@ -14,7 +14,7 @@ Use the arrow keys, WASD or a controller to move through the menus. Press **Ente
 
 Open **How to play** from home or while paused to see both keyboard layouts and the controller bindings. **Return a shot** shows the tag before and after a dash return. **Take the point** shows why only the last life scores. Select to advance the animated tip, use left or right to cycle, or go back to the menu you came from.
 
-**Arena** previews the layout, starting positions and enabled pickups. Each pickup has the same mark on the map and in the match. Type a seed from `0001` to `9999` to replay a generated layout, or `0000` for Arena 3. Press **R** or controller **Y** to roll a new map from the main menu, arena preview or CPU screen.
+**Arena** previews the layout, starting positions and enabled pickups. Each pickup has the same mark on the map and in the match. Type a seed from `0001` to `9999` to replay a generated layout, or `0000` for Dispatch Yard. Press **R** or controller **Y** to roll a new map from the main menu, arena preview or CPU screen.
 
 **Settings** lets you change the points to win, starting lives, health, respawns, movement and dash timing. **Loadout** sets the weapons for both players. On **Weapon types**, use left and right or left-click **MIX** or a weapon mark on the wheel without leaving the editor. Choosing a single weapon gives unlimited ammo and hides the weapon packs. Select a weapon or a fixed drop to see its mark and a tip for using it. Tune Blaster and Bouncer damage, speed and dig radius, or set a pickup's respawn to **Off** to remove it.
 
@@ -30,7 +30,7 @@ Changes last until you quit. Editing rules while paused leaves the current match
 | P2 | Left / Right | Enter | Right Shift | Right Ctrl | Up / Down |
 | Controller | D-pad or left stick | A to ready, X or RT to fire | A or LB | B | Right stick |
 
-One controller goes to P1 in solo or P2 in a two-player duel. Two controllers work together. Hold jump to glide as Jazz, or tap it again in midair as Spaz. Hold fire to track your rival, even through a screen edge. Aim up or down to override it; P1 can also hold the left mouse button to aim and fire freely.
+One controller goes to P1 in solo or P2 in a two-player duel. Two controllers work together. Hold jump to glide as Kite, or tap it again in midair for Stamp's spring jump. Hold fire to track your rival, even through a screen edge. Aim up or down to override it; P1 can also hold the left mouse button to aim and fire freely.
 
 A quick fire tap caught between game steps uses the aim from the press. A tap blocked by cooldown won't fire later. Releasing fire launches a charged Pin or splits an armed Cluster, even if you press again before the next step.
 
@@ -88,15 +88,26 @@ First to five points wins by default. **Esc / Start** pauses or resumes. **Resum
 
 **F11** toggles fullscreen, **M** toggles sound and **F8** during a fight saves just the game image under `captures` beside the executable.
 
-## Required local copies
+## Build and package
 
-The prototype reads the map, scenery, collision, spawn points and sounds from **Soldat 1.7.1.1** and animations, palette, pickups and sounds from **Jazz Jackrabbit 2 1.23 Full**. Both installations are required. Neither game's files are changed or bundled.
+For development, install the .NET 10 SDK and Node.js 24.2 or newer. From the repository root:
 
-For a source checkout, copy `play\games.example.json` to `play\games.local.json` and set the folders containing `soldat.exe` and `Jazz2.exe`. Paths can be absolute or relative to the Windows user profile. A launcher can instead pass both `--soldat "<Soldat folder>" --jj2 "<Jazz Jackrabbit 2 folder>"` at runtime. Explicit arguments never fall back to a different local copy.
+```powershell
+dotnet build .\game\RicochetPost.csproj -c Release
+node --test .\tests\preflight.test.mjs
+dotnet test .\tests\Duel.Tests.csproj -c Release
+```
 
-Build with the .NET 10 SDK and Node.js 24.2 or newer using `dotnet build .\game\RicochetPost.csproj -c Release -o .\play\local`. The build checks `sheets\` against the two installations and generates typed game data. Run `node --test .\tests\preflight.test.mjs` and `dotnet test .\tests\Duel.Tests.csproj -c Release` for windowless checks.
+The build validates `sheets` and generates typed game data. To generate just the data for another .NET target, run `node .\tools\preflight.mjs <output.cs>`. Neither generation nor the windowless tests read private installations.
 
-`.\play\local\RicochetPost.exe --playtest .\play\replay` runs the actual renderer in a hidden, muted window and saves game-only images of the menus, generated arenas, CPU match, extra lives, rematch, terrain damage and wraparound scoring. It uses scripted inputs, not the Windows mouse or keyboard.
+Publish a self-contained Windows build and zip **only** the executable:
+
+```powershell
+dotnet publish .\game\RicochetPost.csproj -c Release -r win-x64 -o .\play\win-x64
+Compress-Archive -LiteralPath .\play\win-x64\RicochetPost.exe -DestinationPath .\play\RicochetPost-win-x64.zip
+```
+
+`.\play\win-x64\RicochetPost.exe --playtest .\play\replay` runs the renderer in a hidden, muted window and saves game-only images of the menus, generated arenas, CPU match, extra lives, rematch, terrain damage and wraparound scoring. It uses scripted inputs, not the Windows mouse or keyboard.
 
 ## Replay your own inputs
 
@@ -117,7 +128,7 @@ Save this as `play\return.json`. From the home menu it chooses two players, read
 }
 ```
 
-Run `dotnet .\play\local\RicochetPost.dll --playtest .\play\take1 --replay .\play\return.json` with a new or empty output folder. The usual `--soldat` and `--jj2` overrides can follow the JSON path. Inspect `frame-000354.png`, change the dash timing and replay into `take2`. `frames.json` lists the sampled ticks, game state and exact impact ticks. Keep captures private.
+Run `.\play\win-x64\RicochetPost.exe --playtest .\play\take1 --replay .\play\return.json` with a new or empty output folder. Inspect `frame-000354.png`, change the dash timing and replay into `take2`. `frames.json` lists the sampled ticks, game state and exact impact ticks.
 
 Each step holds the given `p1` and `p2` inputs for `ticks` (default 1); omitted controls release. Use `move` and `aim` (e.g. `{"x":0,"y":1}` for down) with axes from -1 to 1, and `jump`, `fire`, `dash` or `back` booleans. A menu `key` (`up`, `down`, `left`, `right`, `accept`, `back`, `resetRule`) or a map `digit` (0-9) uses the first tick of a step instead of advancing the match. For solo, start with two `accept` steps, then ready P1 alone.
 
@@ -127,4 +138,10 @@ Add `"pads": 1` or `"pads": 2` beside `steps` to show controller prompts for the
 
 Tick 0 is the first rendered input. At 120 ticks/s, `skip` (default 0) runs the lead-in without saving images and `every` (default 4) samples at 30 fps. All ticks still render. For a closer look, use `every: 1` over a short interval. Scripts are limited to 60 seconds; full-size PNGs can take significant space.
 
-Personal prototype by Ofekw, built with [Raylib-cs](https://github.com/raylib-cs/raylib-cs) and [raylib](https://www.raylib.com/) (zlib). Not a Melty release. The intended remix terms are MIT for original code and CC BY 4.0 for future original art, not for either game's content. Replace the prototype art and confirm rights before distributing anything.
+## Optional private loader
+
+Only for private comparisons with the old prototype: pass **both** `--soldat "<Soldat 1.7.1.1 folder>" --jj2 "<Jazz Jackrabbit 2 1.23 Full folder>"` to the executable, or append them after the playtest or replay arguments. The folders must contain `soldat.exe` and `Jazz2.exe` respectively. Missing folders or files are errors, not a switch to another source. Without these arguments the game always uses the built-in content.
+
+To validate those installations separately, copy `play\games.example.json` to `play\games.local.json`, set both folders (absolute or relative to the Windows user profile), and run `node .\tools\preflight.mjs --check-local`. Only that check reads the config. Keep the config, third-party game files and any captures made with them private.
+
+Personal prototype by Ofekw, built with [Raylib-cs](https://github.com/raylib-cs/raylib-cs) and [raylib](https://www.raylib.com/) (zlib). Not a Melty release. The intended remix terms are MIT for original code and CC BY 4.0 for original art, not for either third-party game's content.
