@@ -26,6 +26,7 @@ internal sealed partial class MatchView : IDisposable
     private readonly Duel game;
     private float clock;
     private float savedUntil;
+    private bool oneStartedLeft;
 
     public MatchView(Arena arena, JazzBank bank, GameMenu menu)
     {
@@ -151,6 +152,8 @@ internal sealed partial class MatchView : IDisposable
             ShotHeads();
             if (!game.Paused && game.Phase == Phase.Countdown)
             {
+                // Rematches keep the swapped ends, but roof and split replays don't change them.
+                if (game.Trades == 0) oneStartedLeft = game.One.Position.X < game.Two.Position.X;
                 int n = (int)MathF.Ceiling(game.Timer * 3 / game.CountIn);
                 float remaining = game.Timer * 3 / game.CountIn - n + 1;
                 DrawCircle(800, 470, 58, Fade(Ink, 0.91f));
@@ -187,6 +190,9 @@ internal sealed partial class MatchView : IDisposable
         _ => ""
     };
 
+    // Keep the live tally through the initial hit burst. Short breaks give up only 15% to it.
+    private float PostmarkAge => game.Round.Break - game.Timer - Math.Min(0.15f, game.Round.Break * 0.15f);
+
     private void Result()
     {
         if (game.Winner is not { } winner)
@@ -197,10 +203,53 @@ internal sealed partial class MatchView : IDisposable
             Banner("TRADE", type + ammo, Paper);
             return;
         }
-        string trick = Trick();
-        string score = $"{game.One.Score}  :  {game.Two.Score}";
-        Banner($"{Label(winner)} SCORES", (trick.Length == 0 ? "" : $"{trick}     ") + $"{score}     Swap sides",
-            GetColor(winner.Seat.Tint));
+        float age = PostmarkAge;
+        if (age < 0) return;
+        // On a simultaneous knockout the last hit can belong to the player out of lives.
+        var shot = game.Finisher?.Owner == winner ? game.Finisher : null;
+        string play = shot == null ? "LAST LIFE" : Trick() is { Length: > 0 } trick ? trick : shot.Weapon.Name;
+        int y = PointLane(winner, shot);
+
+        var tint = GetColor(winner.Seat.Tint);
+        Strip(366, y - 76, 836, 152, 32, Ink);
+        Strip(374, y - 69, 299, 138, 29, tint);
+        Line(Label(winner), 476, y - 23, 103, 126, Ink, true, center: true);
+        Line(play, 531, y + 42, 47, 267, Ink, true, center: true);
+        float press = Math.Min(1, age / 0.08f);
+        var seal = new Vector2(605, y - 22 - 18 * (1 - press) * (1 - press));
+        for (int i = -1; i <= 1; i++)
+            Strip(seal.X, seal.Y + i * 14 - 3, (96 - i * 3) * press, 6, 1, Ink);
+        DrawCircleV(seal, 44, Ink);
+        DrawRing(seal, 35, 40, -90, -90 + 360 * game.Timer / game.Round.Break, 48, Gold);
+        Text("+1", seal.X, seal.Y - 2, 61, Paper, true);
+
+        Line($"{game.One.Score}", 754, y - 4, 132, 82, Cyan, true, center: true);
+        ScoreFlag(814, y - 2);
+        Line($"{game.Two.Score}", 874, y - 4, 132, 82, Pink, true, center: true);
+        Text("NEXT", 1061, y - 36, 49, Paper, true);
+        NextSide(oneStartedLeft ? game.Two : game.One, 1061, y + 24, -1);
+        NextSide(oneStartedLeft ? game.One : game.Two, 1061, y + 24, 1);
+    }
+
+    private int PointLane(Player winner, Shot? shot)
+    {
+        var other = winner == game.One ? game.Two : game.One;
+        float focus = World(winner.Position).Y;
+        if (winner.Health > 0) focus = (focus + TagAnchor(winner, other).Y) / 2;
+        float impact = World(shot?.Position ?? other.Position).Y;
+        float Gap(int lane) => Math.Min(Math.Abs(lane - focus), Math.Abs(lane - impact));
+        int y = Gap(166) > Gap(734) ? 166 : 734;
+        return Gap(450) > Gap(y) ? 450 : y;
+    }
+
+    private void NextSide(Player player, float x, float y, int side)
+    {
+        var tint = GetColor(player.Seat.Tint);
+        var tip = new Vector2(x + side * 124, y);
+        var axis = Vector2.UnitX * side;
+        DrawLineEx(tip - axis * 29, tip, 8, tint);
+        Chevron(tip, axis, 16, tint);
+        Line(Label(player), x + side * 46, y - 2, 64, 75, tint, true, center: true);
     }
 
     private void Selection(Couch couch)
