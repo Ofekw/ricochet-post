@@ -60,7 +60,9 @@ internal sealed partial class StageView
 
         for (int i = 0; i < 70; i++)
             DrawPixel(random.Next(SkyWidth), random.Next(59), ColorLerp(high, light.Disc, 0.52f));
-        int sun = page == 1 ? 116 : 269, horizon = page == 2 ? 65 : 70;
+        bool sortingHall = page == 2 && arena.IsStandalone;
+        int sun = sortingHall ? 301 : page == 1 ? 116 : 269;
+        int horizon = page == 2 ? 65 : 70;
         var air = ColorLerp(high, light.Haze, horizon / 105f);
         var disc = ColorLerp(air, light.Disc, 0.54f);
         var glow = ColorLerp(Color.Blank, disc, 0.03f);
@@ -148,10 +150,105 @@ internal sealed partial class StageView
             x += w - 1;
         }
         DrawRectangleGradientV(0, 115, SkyWidth, 110, Color.Blank, deep);
-        Tower(page == 1 ? 270 : 76, 88, light);
-        Tower(page == 1 ? 61 : 327, page == 2 ? 75 : 82, light);
-        PaintDocks(light, random);
-        PaintExchange(light, page != 0);
+        var iron = ColorLerp(light.Dock, light.Town, 0.48f);
+        if (sortingHall)
+        {
+            // One continuous falloff across the open climbs, without a sill of dock windows.
+            DrawRectangleGradientV(0, 121, SkyWidth, 42, Color.Blank, iron);
+            DrawRectangleGradientV(0, 163, SkyWidth, SkyHeight - 163, iron, light.Dock);
+        }
+        else
+        {
+            Tower(page == 1 ? 270 : 76, 88, light);
+            Tower(page == 1 ? 61 : 327, page == 2 ? 75 : 82, light);
+            PaintDocks(light, random, iron);
+        }
+        PaintWinches(light, iron);
+        if (sortingHall) PaintSortingHall(light);
+        else PaintExchange(light, page != 0);
+    }
+
+    private static void PaintSortingHall(Light light)
+    {
+        const int center = SkyWidth / 2, throat = 37, bay = 49, outer = center - throat - 2 * bay;
+        const int spring = 57, fade = 90;
+        var wall = ColorLerp(light.Dock, light.Town, 0.64f);
+        var shade = ColorLerp(light.Dock, light.Town, 0.24f);
+        var rib = ColorLerp(light.Town, light.Peaks, 0.55f);
+        var edge = ColorLerp(light.Peaks, light.Haze, 0.24f);
+        var bronze = new Color(126, 88, 119);
+
+        // All three circular segments end at the same spring line, above the highest roof.
+        void Crown(int x, int halfSpan, int rise)
+        {
+            float radius = (halfSpan * halfSpan + rise * rise) / (2f * rise);
+            float sweep = MathF.Atan2(halfSpan, radius - rise) * 180 / MathF.PI;
+            var pivot = new Vector2(x, spring + radius - rise);
+            for (int i = -halfSpan; i < halfSpan; i++)
+            {
+                float dx = i + 0.5f;
+                int bottom = (int)(pivot.Y - MathF.Sqrt(radius * radius - dx * dx));
+                DrawRectangle(x + i, 0, 1, bottom, wall);
+            }
+            DrawRing(pivot, radius - 1, radius + 2, 270 - sweep, 270 + sweep, 32, shade);
+            DrawRing(pivot, radius + 2, radius + 5, 270 - sweep, 270 + sweep, 32, rib);
+            DrawRing(pivot, radius + 5, radius + 6, 270 - sweep, 270 + sweep, 32, edge);
+        }
+
+        Crown(center, throat, 11);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            int end = side < 0 ? 0 : SkyWidth - outer;
+            DrawRectangle(end, 0, outer, spring, wall);
+            DrawRectangleGradientV(end, spring, outer, fade, wall, Color.Blank);
+            DrawRectangleGradientV(side < 0 ? outer - 5 : SkyWidth - outer, spring - 2,
+                5, fade, rib, Color.Blank);
+            Crown(center + side * (throat + bay), bay, 34);
+
+            // End the press at its rollers. The gaps below can open all the way to the basin.
+            var axle = new Vector2(center + side * throat, spring - 6);
+            var drive = new Vector2(center + side * 12, 34);
+            DrawLineEx(drive, axle, 7, shade);
+            DrawLineEx(drive, axle, 3, rib);
+            DrawCircleV(axle, 10, shade);
+            DrawCircleV(axle, 8, rib);
+            for (int i = 0; i < 3; i++)
+                DrawRectanglePro(new(axle.X, axle.Y, 15, 3), new(7.5f, 1.5f), i * 60 + side * 12, wall);
+            DrawCircleV(axle, 4, shade);
+
+            // Partly loaded pockets ride the two outer chains.
+            int rail = center + side * 156;
+            DrawRectangle(rail - 14, 0, 28, spring, light.Dock);
+            DrawRectangleGradientV(rail - 14, spring, 28, fade, light.Dock, Color.Blank);
+            for (int j = -1; j <= 1; j += 2)
+                DrawRectangleGradientV(rail + j * 9 - 1, 0, 3, spring + fade, rib, Color.Blank);
+            for (int i = 0; i < 3; i++)
+            {
+                int y = 54 + 24 * i;
+                Rlgl.PushMatrix();
+                Rlgl.Translatef(rail, y, 0);
+                Rlgl.Rotatef(side * 10, 0, 0, 1);
+                if (i != (side < 0 ? 2 : 1))
+                {
+                    DrawRectangle(-10, 0, 20, 13, rib);
+                    DrawTriangle(new(-10, 0), new(10, 0), new(0, 9), wall);
+                    DrawTriangle(new(-10, 0), new(10, 0), new(0, 7), edge);
+                }
+                DrawRectangle(-13, 10, 26, 8, wall);
+                DrawRectangle(-13, 10, 26, 2, light.Town);
+                DrawRectangle(-4, 12, 8, 2, light.Dock);
+                Rlgl.PopMatrix();
+            }
+
+            // A winged letter cast into the lintel, above even the highest feed.
+            for (int i = 0; i < 3; i++)
+            {
+                int root = center + side * 15, tip = center + side * (45 - i * 6), y = 23 + i * 6;
+                DrawTriangle(new(root, y), new(tip, y - 4), new(root, y + 6), bronze);
+                DrawTriangle(new(root, y + 2), new(tip, y - 4), new(root, y + 6), rib);
+            }
+        }
+        PaintLetter(center, 29, light.Dock, light.Town, bronze, new Color(163, 119, 142));
     }
 
     private static void PaintExchange(Light light, bool remix)
@@ -205,6 +302,11 @@ internal sealed partial class StageView
         DrawCircle(x, y, 23, wall);
         DrawCircle(x, y, 21, light.Town);
         DrawCircle(x, y - 2, 20, wall);
+        PaintLetter(x, y, shadow, wall, brass, glint);
+    }
+
+    private static void PaintLetter(int x, int y, Color shadow, Color wall, Color brass, Color glint)
+    {
         DrawRectangle(x - 17, y - 10, 34, 23, shadow);
         DrawRectangle(x - 16, y - 9, 32, 20, brass);
         DrawTriangle(new(x - 16, y + 11), new(x + 16, y + 11), new(x, y - 3), wall);
@@ -246,9 +348,8 @@ internal sealed partial class StageView
             DrawRectangle(x + i, y + 30, 2, 31, shade);
     }
 
-    private static void PaintDocks(Light light, Random random)
+    private static void PaintDocks(Light light, Random random, Color iron)
     {
-        var iron = ColorLerp(light.Dock, light.Town, 0.48f);
         for (int x = -15; x < SkyWidth; x += 21)
         {
             int y = random.Next(134, 158);
@@ -259,6 +360,10 @@ internal sealed partial class StageView
                 DrawRectangle(x + 5 * i, y + 2, 2, 3, random.Next(4) == 0 ? light.Peaks : light.Town);
         }
         DrawRectangleGradientV(0, 150, SkyWidth, 75, Color.Blank, light.Dock);
+    }
+
+    private static void PaintWinches(Light light, Color iron)
+    {
         for (int side = 0; side < 2; side++)
         {
             int x = side == 0 ? 80 : 320;

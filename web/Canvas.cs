@@ -57,12 +57,10 @@ internal static partial class Raylib
     {
         Rlgl.PushMatrix();
         Rlgl.Translatef(r.X, r.Y, 0);
-        Rotate(angle);
+        Rlgl.Rotatef(angle, 0, 0, 1);
         Rect(-pivot.X, -pivot.Y, r.Width, r.Height, c.Rgba, 0);
         Rlgl.PopMatrix();
     }
-    [JSImport("canvas.rotate", "game")]
-    private static partial void Rotate(float degrees);
 
     [JSImport("canvas.gradient", "game")]
     private static partial void Gradient(int x, int y, int w, int h, int start, int end);
@@ -160,6 +158,14 @@ internal static partial class Rlgl
     public static partial void Translatef(float x, float y, float z);
     [JSImport("canvas.scale", "game")]
     public static partial void Scalef(float x, float y, float z);
+    [JSImport("canvas.rotate", "game")]
+    private static partial void Rotate(float degrees);
+    public static void Rotatef(float degrees, float x, float y, float z)
+    {
+        if (x != 0 || y != 0 || z != 1)
+            throw new NotSupportedException("Canvas rotation requires the positive Z axis.");
+        Rotate(degrees);
+    }
     public static void DisableBackfaceCulling() { }
     public static void EnableBackfaceCulling() { }
 }
