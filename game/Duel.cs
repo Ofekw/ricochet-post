@@ -403,6 +403,28 @@ public sealed class Player(SeatRow seat)
         BufferJump(input);
     }
 
+    private bool TryLandBesideWall(Arena arena, float wallX, float fall)
+    {
+        // Retry only the downward part of the blocked step, never pushing back into the wall.
+        Vector2 Below(float distance) => Arena.Wrap(Position + Vector2.UnitY * distance);
+        if (!arena.Contact(Below(fall), motion.Radius, false, out var floor)) return false;
+
+        float clear = 0;
+        while (fall - clear > 0.001f)
+        {
+            float mid = (clear + fall) / 2;
+            if (arena.Contact(Below(mid), motion.Radius, false, out var hit))
+            {
+                fall = mid;
+                floor = hit;
+            }
+            else clear = mid;
+        }
+        if (floor.Normal.Y >= -motion.GroundSlope || floor.Normal.X * wallX >= 0) return false;
+        Position = Below(clear);
+        return true;
+    }
+
     internal CueRow? Move(Arena arena, Controls input)
     {
         float dt = Duel.Step;
@@ -458,15 +480,18 @@ public sealed class Player(SeatRow seat)
         for (int i = 0; i < steps; i++)
         {
             var before = Position;
-            Position = Arena.Wrap(Position + velocity * (dt / steps));
-            float supportX = 0;
+            var travel = velocity * (dt / steps);
+            Position = Arena.Wrap(Position + travel);
+            float supportX = 0, wallX = 0;
             for (int corrections = 0; arena.Contact(Position, motion.Radius, false, out var hit); corrections++)
             {
+                if (hit.Normal.Y == 0) wallX = hit.Normal.X;
                 // Opposing faces can trade the overlap in a gap too narrow for the fighter.
                 if (corrections == 5)
                 {
                     Position = before;
-                    Grounded = hadSupport;
+                    Grounded = hadSupport || (!Dashing && wallX != 0 && travel.Y > 0 &&
+                        TryLandBesideWall(arena, wallX, travel.Y));
                     velocity = Vector2.Zero;
                     break;
                 }

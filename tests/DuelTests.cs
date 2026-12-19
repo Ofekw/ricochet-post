@@ -232,6 +232,37 @@ public class DuelTests
     }
 
     [Fact]
+    public void GlidingIntoANarrowNotchStillLetsYouWalkBackOut()
+    {
+        arena.SelectMap(799);
+        var game = Start();
+        var player = game.One;
+        void Hold(int ticks, Controls input)
+        {
+            for (int i = 0; i < ticks; i++)
+            {
+                game.Tick(input, default);
+                Assert.False(arena.Contact(player.Position, Motion.Arena.Radius, false, out _));
+            }
+        }
+
+        // Drop through the west shaft, then glide into the gap beside the central prize.
+        Hold(58, new(1));
+        Hold(140, new(-1));
+        Hold(161, new(1, Jump: true));
+        var lip = player.Position;
+        Assert.InRange(lip.X, -60, -20);
+        Assert.True(player.Grounded);
+        Assert.True(arena.Contact(lip + Vector2.UnitY * 0.1f, Motion.Arena.Radius, false, out var floor));
+        Assert.True(floor.Normal.Y < -Motion.Arena.GroundSlope);
+
+        Hold(48, new(-1));
+        Assert.Equal(0, player.DashCooldown);
+        Assert.True(player.Grounded && player.Position.X < lip.X - 2 * Motion.Arena.Radius,
+            $"Reversed from {lip} to {player.Position}");
+    }
+
+    [Fact]
     public void BothFightersCanBackOutAfterDashingIntoANarrowHoleAboveSteel()
     {
         arena.SelectMap(3573);
