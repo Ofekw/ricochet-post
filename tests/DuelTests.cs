@@ -7,10 +7,10 @@ public class DuelTests
 {
     private readonly Arena arena = Arena.Load(GameFiles.Open([]));
 
-    private Duel Start(GameSettings? settings = null)
+    private Duel Start(GameSettings? settings = null, CpuRow? cpu = null, FighterRow? fighter = null)
     {
         var duel = new Duel(arena);
-        if (settings != null) duel.Configure(settings);
+        if (settings != null) duel.Configure(settings, cpu, fighter);
         duel.Tick(new(Fire: true), new(Fire: true));
         for (int i = 0; i < 3 * Motion.Arena.TickHz && duel.Phase == Phase.Countdown; i++)
             duel.Tick(default, default);
@@ -248,11 +248,13 @@ public class DuelTests
 
         // Drop through the west shaft, then glide into the gap beside the central prize.
         Hold(58, new(1));
-        Hold(140, new(-1));
+        Hold(160, new(-1));
         Hold(161, new(1, Jump: true));
         var lip = player.Position;
         Assert.InRange(lip.X, -60, -20);
         Assert.True(player.Grounded);
+        Assert.True(arena.Contact(lip + Vector2.UnitX * 0.1f, Motion.Arena.Radius, false, out var wall));
+        Assert.True(wall.Normal.X < -0.99f);
         Assert.True(arena.Contact(lip + Vector2.UnitY * 0.1f, Motion.Arena.Radius, false, out var floor));
         Assert.True(floor.Normal.Y < -Motion.Arena.GroundSlope);
 
@@ -294,7 +296,7 @@ public class DuelTests
     }
 
     [Theory]
-    [InlineData(107, 1080, false)]
+    [InlineData(106, 1080, false)]
     [InlineData(108, 1680, false)]
     [InlineData(109, 1680, true)]
     public void ABlockedDashOnlyRestoresJumpsAfterALanding(int flightTicks, int speed, bool landed)
@@ -408,9 +410,7 @@ public class DuelTests
         foreach (var fighter in Fighter.All)
         {
             arena.SelectMap(seed);
-            var game = new Duel(arena);
-            game.Configure(settings, difficulty, fighter);
-            game.Tick(new(Fire: true), default);
+            var game = Start(settings, difficulty, fighter);
             for (int i = 0; i < 30 * Motion.Arena.TickHz && game.Phase != Phase.Won; i++)
                 game.Tick(default, default);
             Assert.True(game.Winner == game.Two,
@@ -450,7 +450,7 @@ public class DuelTests
 
         // P2's wrap and P1's shorter direct shot land together regardless of who has a spare life.
         game.Tick(default, new(Fire: true, Aim: Vector2.UnitX));
-        for (int i = 0; i < 50; i++) game.Tick(default, default);
+        for (int i = 0; i < 45; i++) game.Tick(default, default);
         game.Tick(direct, default);
         for (int i = 0; i < Motion.Arena.TickHz && game.Phase == Phase.Fight; i++) game.Tick(default, default);
         Assert.Equal(oneScores ? (1, 0) : (0, 1), (game.One.Lives, game.Two.Lives));
@@ -472,8 +472,8 @@ public class DuelTests
         for (int i = 0; i < 75; i++) game.Tick(default, default);
 
         // From the outside lanes the wrap is the shorter shot.
-        game.Tick(default, new(Fire: true, Aim: new(-0.999f, -0.018f)));
-        for (int i = 0; i < 31; i++) game.Tick(default, default);
+        game.Tick(default, new(Fire: true, Aim: -Vector2.UnitX));
+        for (int i = 0; i < 35; i++) game.Tick(default, default);
         game.Tick(new(Fire: true, Aim: -Vector2.UnitX), default);
         for (int i = 0; i < Motion.Arena.TickHz && game.Phase == Phase.Fight; i++) game.Tick(default, default);
         Assert.Equal((1, 0), (game.One.Lives, game.Two.Lives));
@@ -609,7 +609,7 @@ public class DuelTests
 
     [Theory]
     [InlineData(2, 1)]
-    [InlineData(3181, -1)]
+    [InlineData(19, -1)]
     public void NeitherSeatGetsFreeStockOnTheSecondTradeEvenAtMaximumReach(int seed, int direction)
     {
         arena.SelectMap(seed);
@@ -864,7 +864,7 @@ public class DuelTests
         foreach (bool powered in new[] { false, true })
         {
             var game = Start(new GameSettings { [Dial.Loadout] = (int)loadout, [Dial.PowerRate] = powered ? 9 : 0 });
-            for (int i = 0; i < 101; i++) game.Tick(new(Move: i < 73 ? -1 : 0), new(Move: 1));
+            for (int i = 0; i < 101; i++) game.Tick(new(Move: i < 66 ? -1 : 0), new(Move: 1));
             for (int i = 0; i < 20; i++) game.Tick(default, default);
             game.Tick(default, new(Fire: true));
             var shot = Assert.Single(game.Shots);
@@ -1505,7 +1505,7 @@ public class DuelTests
         for (int i = 0; i < 12; i++) game.Tick(default, new(Jump: i == 0));
         game.Tick(new(Aim: -Vector2.UnitX, Fire: true), default);
         var hook = Assert.Single(game.Shots);
-        for (int i = 1; i < 55; i++)
+        for (int i = 1; i < 57; i++)
         {
             game.Tick(default, new(Move: i > 32 ? 1 : 0));
             Assert.Equal(hook.Recalling ? 1 : 0, cues.Count);

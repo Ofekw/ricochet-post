@@ -41,11 +41,12 @@ public class CpuFuseTests
     public void HardCanKickAnArmedChargeBackFromTheRunway()
     {
         var duel = Start(1, Cpu.Hard);
-        duel.Tick(new(Aim: new(1, -0.14f), Fire: true), default);
+        duel.Tick(new(Aim: new(1, -0.08f), Fire: true), default);
         var charge = Assert.Single(duel.Shots);
         for (int i = 0; i < Motion.Arena.TickHz && !charge.Armed; i++) duel.Tick(default, default);
         Assert.True(charge.Armed);
         Assert.Same(duel.One, charge.Owner);
+        Assert.False(duel.Two.Dashing);
 
         for (int i = 0; i < Motion.Arena.TickHz && charge.Armed && duel.Shots.Contains(charge); i++)
             duel.Tick(default, default);

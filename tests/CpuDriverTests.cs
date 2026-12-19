@@ -105,6 +105,8 @@ public class CpuDriverTests
     [InlineData(2, "Rush")]
     public void CrackedCanTakeTheOfferedPowerWhileCarryingBouncers(int choice, string power)
     {
+        // This opening keeps Cracked on the runway instead of jumping toward the high ward.
+        arena.SelectMap(4);
         var duel = Start(new GameSettings { [Dial.StartingAmmo] = 6, [Dial.Power] = choice },
             Cpu.Cracked, Fighter.Spaz);
         for (int i = 0; i < Motion.Arena.TickHz && duel.Two.Power == null; i++)
