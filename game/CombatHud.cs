@@ -202,14 +202,20 @@ internal sealed partial class MatchView
     {
         Vitals(game.One, 1);
         Vitals(game.Two, -1);
+        if (!game.Paused && game.Phase == Phase.Point && game.Winner != null && PostmarkAge >= 0) return;
         Strip(674, 0, 236, 76, 16, Ink);
         Text($"{game.One.Score}", 733, 36, 68, GetColor(Seat.One.Tint), true);
         Text($"{game.Two.Score}", 867, 36, 68, GetColor(Seat.Two.Tint), true);
-        DrawRectangle(788, 10, 4, 23, Gold);
-        Strip(792, 11, 21, 14, 3, Gold);
-        Text($"{game.Round.Target}", 800, 52, 29, Paper);
+        ScoreFlag(800, 36);
         if (!game.Paused && game.Phase == Phase.Countdown)
             Text($"{Key(Keys.Pause)} / {Button(Buttons.Start)}   pause", 800, 870, 22, Paper);
+    }
+
+    private void ScoreFlag(int x, int y)
+    {
+        DrawRectangle(x - 12, y - 26, 4, 23, Gold);
+        Strip(x - 8, y - 25, 21, 14, 3, Gold);
+        Text($"{game.Round.Target}", x, y + 16, 29, Paper);
     }
 
     private void Vitals(Player player, int direction)

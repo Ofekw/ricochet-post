@@ -80,7 +80,9 @@ Look for a split trail in the current owner's color. Return a powered shot and b
 
 Dig through the right deck to reach the upper-right ward. **Tide** blocks one hit and launches you upward. **Ember** blocks a hit and fires three shots where you're aiming. **Arc** sends an incoming shot back without spending a dash. A ward shares the power timer and replaces your previous power. Choose **Upper right ward** in **Shaft drops** to fix the drop.
 
-Take your rival's last life to score. Terrain damage lasts between lives, then the arena rebuilds for the next point. A simultaneous last-life knockout scores nothing: replay on the roof, then on split steel ledges across the screen edge if you tie again. Players swap ends after each scored point, even across rematches.
+Take your rival's last life to score. The tally changes on the hit. Between points, the card shows the finishing shot and **NEXT** shows who starts on each side. Players swap ends after each scored point, even across rematches.
+
+Terrain damage lasts between lives, then the arena rebuilds for the next point. A simultaneous last-life knockout scores nothing: replay on the roof, then on split steel ledges across the screen edge if you tie again.
 
 First to five points wins by default. **Esc / Start** pauses or resumes. **Resume** keeps the score and current rules. If you hold fire while paused and resume with a different button, your Pin stays charged or your Cluster stays in flight. A key or click used to resume won't fire until you release it and press again.
 
